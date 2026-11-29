@@ -22,7 +22,7 @@ Prostszy opis i dobra predykcja są dwoma celami: zbiór cech wygodny
 w interpretacji może dawać inne przewidywania niż model wybrany
 wyłącznie według błędu.
 
-## Dlaczego mniej predyktorów bywa lepiej {#sec-mniej-predyktorow}
+## Dlaczego model z mniejszą liczbą predyktorów może lepiej przewidywać {#sec-mniej-predyktorow}
 
 Rozważmy dodanie jednej cechy do regresji liniowej. Każda funkcja ze
 starego modelu nadal jest dostępna: wystarczy nadać nowemu współczynnikowi
@@ -311,9 +311,11 @@ $$
 $$
 gdzie $q$ jest liczbą wszystkich szacowanych parametrów modelu
 probabilistycznego. Logarytm wiarygodności mierzy, jak dobrze model
-przypisuje prawdopodobieństwo obserwowanym danym. Dla regresji z niezależnymi
-normalnymi błędami i nieznaną wspólną wariancją mamy $q=d+1$:
-$d$ współczynników i wariancję. Po oszacowaniu wariancji przez RSS/$n$
+przypisuje prawdopodobieństwo obserwowanym danym. W regresji liniowej
+szacujemy $d$ współczynników regresji, wliczając wyraz wolny.
+Jeśli błędy są niezależne i mają rozkład normalny o wspólnej, nieznanej
+wariancji $\sigma^2$, szacujemy także tę wariancję. Łączna liczba
+szacowanych parametrów wynosi więc $q=d+1$. Po oszacowaniu wariancji przez RSS/$n$
 i pominięciu składników wspólnych wszystkim porównywanym modelom otrzymujemy
 $$
 \mathrm{AIC}_{\mathrm{por}}=n\log(\mathrm{RSS}/n)+2d.
