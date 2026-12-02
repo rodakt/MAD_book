@@ -1,39 +1,64 @@
 # Regresja logistyczna {#sec-regresja-logistyczna}
 
-Czy klient nie spłaci zadłużenia? Odpowiedź jest binarna, ale przed
-podjęciem decyzji chcielibyśmy znać prawdopodobieństwo zdarzenia.
-Dwie osoby mogą otrzymać tę samą prognozę klasy i mieć bardzo różne
-prawdopodobieństwa. Co więcej, ta sama prognoza prawdopodobieństwa może
-prowadzić do różnych decyzji, jeśli zmienią się koszty pomyłek.
+Zbiór *Default* [@islp, rozdz. 4] zawiera symulowane dane o $10\,000$
+posiadaczach kart kredytowych. Dla każdego klienta podano cztery zmienne:
 
-W rozdziale [-@sec-predyktory-optymalne] rozdzieliliśmy prawdopodobieństwo
-warunkowe od reguły decyzyjnej. Teraz nauczymy się szacować to
-prawdopodobieństwo w modelu parametrycznym. Regresja logistyczna łączy
-liniowy opis zależności z rozkładem Bernoulliego. Jej dopasowanie prowadzi
-do nowej funkcji straty, lecz selekcja, regularyzacja i ocena poza próbą
-zachowują znaczenie znane z poprzednich rozdziałów.
+- `default` -- czy klient zalegał ze spłatą zadłużenia (`Yes` lub `No`);
+- `balance` -- przeciętne saldo, które pozostaje na karcie po miesięcznej
+  spłacie;
+- `income` -- roczny dochód;
+- `student` -- czy klient jest studentem (`Yes` lub `No`).
 
-## Od odpowiedzi binarnej do prawdopodobieństwa
+Ze spłatą zalegało $333$ klientów, czyli $3{,}3\%$. Saldo przyjmuje
+wartości od $0$ do około $2650$, a jego mediana wynosi około $820$.
+Studenci stanowią $29\%$ próby. Dane przygotowano do celów dydaktycznych,
+więc nie wyciągamy z nich wniosków o rzeczywistym rynku kredytowym.
 
-Kodujemy zdarzenie przez $Y=1$, a jego brak przez $Y=0$. Wtedy
+Zapytamy, jakie jest ryzyko zaległości u klienta o danym saldzie i czy
+znajomość dochodu oraz statusu studenta pozwala oszacować je dokładniej.
+
+Z rozdziału [-@sec-predyktory-optymalne] wiemy, że do decyzji o kliencie
+wystarczy prawdopodobieństwo zaległości przy jego cechach i próg wynikający
+z kosztów obu rodzajów pomyłek. To prawdopodobieństwo umiemy już szacować
+metodą $k$ najbliższych sąsiadów (rozdział [-@sec-knn]): jest nim odsetek
+zaległości wśród $k$ klientów o najbardziej zbliżonych cechach. Takie
+oszacowanie nie daje jednak wzoru, z którego można odczytać, jak ryzyko
+zmienia się wraz z saldem. Przyjmuje też tylko wartości $0,1/k,\ldots,1$:
+jedna zaległość więcej wśród sąsiadów podnosi je o $1/k$. W rozdziale
+[-@sec-regresja-liniowa] opisywaliśmy zależność wyniku od cech jednym
+wzorem z kilkoma współczynnikami, które mają prostą interpretację.
+Czy ryzyko zaległości również można opisać takim wzorem?
+
+Najpierw sprawdzimy, co daje prosta dopasowana metodą najmniejszych
+kwadratów i dlaczego trzeba zmienić postać modelu. Prowadzi to do
+regresji logistycznej, w której liniowo od cech zależy pewne
+przekształcenie prawdopodobieństwa, a nie ono samo. Jej współczynniki
+wyznaczymy, minimalizując stratę logarytmiczną znaną z rozdziału
+[-@sec-ocena-modeli]. Na danych *Default* zbadamy, co do samego salda
+wnoszą dochód i status studenta oraz jak koszty przeoczenia zaległości
+i fałszywego alarmu wpływają na próg decyzji.
+
+## Od odpowiedzi binarnej do prawdopodobieństwa {#sec-logistyczna-odpowiedz-binarna}
+
+Zaleganie ze spłatą kodujemy jako $Y=1$, a jego brak jako $Y=0$. Wektor
+cech $\X$ obejmuje saldo, dochód i status studenta; ten ostatni kodujemy
+jako $1$ dla studenta i $0$ dla pozostałych klientów (sekcja
+[-@sec-cechy-jakosciowe]). Szukamy prawdopodobieństwa warunkowego
 $$
-\eta(\x)=\Prob(Y=1\mid\X=\x)=\E[Y\mid\X=\x].
+\eta(\x)=\Prob(Y=1\mid\X=\x),
 $$
-To nadal funkcja regresji. Można ją przybliżać metodą najmniejszych
-kwadratów; problemem nie jest samo kodowanie zerem i jedynką. Problemem
-jest zakres wartości liniowej funkcji: nie ma gwarancji, że jej prognozy
-pozostaną w przedziale $[0,1]$. Ponadto wariancja warunkowa wynosi
-$\eta(\x)(1-\eta(\x))$, więc zwykle nie jest stała.
+które w sekcji [-@sec-zaleznosc-i-szum] opisywało systematyczną część
+zależności w klasyfikacji binarnej. Przy kodowaniu zerem i jedynką jest
+ono zarazem średnią warunkową, $\eta(\x)=\E[Y\mid\X=\x]$, czyli funkcją
+regresji. Można więc przybliżać je tak jak w rozdziale
+[-@sec-regresja-liniowa]: funkcją liniową dopasowaną metodą najmniejszych
+kwadratów.
 
-Przykłady oprzemy na *Default*, symulowanym zbiorze używanym w podręczniku
-@islp. Zawiera on informację o zaleganiu ze spłatą (`default`), statusie
-studenta (`student`), saldzie zadłużenia na karcie (`balance`) i rocznym
-dochodzie (`income`). To dane dydaktyczne, a nie badanie pozwalające
-formułować wnioski o rzeczywistym rynku kredytowym.
-
-Od początku odkładamy 25% obserwacji do końcowej oceny. Wszystkie
-wcześniejsze wykresy i interpretacje wykorzystują tylko część uczącą.
-Stratyfikacja zachowuje w przybliżeniu częstości obu klas.
+Zanim cokolwiek dopasujemy, odkładamy $25\%$ obserwacji do końcowej
+oceny. Podział losujemy warstwowo (rozdział [-@sec-ocena-modeli]): przy
+$3{,}3\%$ zaległości podział czysto losowy mógłby dać wyraźnie różne
+częstości zdarzenia w obu częściach. Wykresy i interpretacje poprzedzające
+końcową ocenę korzystają tylko z części uczącej.
 
 ```{python}
 #| label: przygotowanie-default
@@ -72,26 +97,35 @@ tabela(pd.DataFrame({'część': ['ucząca', 'testowa'],
                     'liczba zdarzeń': [yu.sum(), yt.sum()]}))
 ```
 
-Na razie dopasujemy oba modele tylko do salda zadłużenia. Kod regresji
-logistycznej potraktujmy jako zapowiedź: poniżej wyprowadzimy jej model
-i metodę estymacji. `C=np.inf` wyłącza regularyzację.
+Dopasujmy do samego salda prostą metodą najmniejszych kwadratów
+i porównajmy ją z krzywą regresji logistycznej, którą wyprowadzimy
+w następnej sekcji. Przy jakich wartościach salda prosta schodzi poniżej
+zera? Jakie ryzyko przewiduje wtedy model logistyczny?
+
+Same obserwacje leżą na wykresie tylko na dwóch poziomach, $0$ i $1$,
+i niewiele mówią o tym, jak ryzyko zmienia się z saldem. Dzielimy więc
+saldo na przedziały długości $200$, łącząc salda powyżej $2200$
+w jeden przedział, i w każdym przedziale zaznaczamy częstość zaległości
+nad średnim saldem. Ta częstość przybliża $\eta$ dla salda z danego
+przedziału, podobnie jak średnia odpowiedzi sąsiadów w metodzie $k$-NN.
 
 ```{python}
 #| label: fig-default-liniowa-logistyczna
-#| fig-cap: "Prognozy dla salda zadłużenia: prosta może dawać ujemne prawdopodobieństwa; sigmoida pozostaje między zerem a jedynką. Punkty przedstawiają częstości w dziesięciu grupach o zbliżonej liczebności, wyznaczonych na danych uczących."
+#| fig-cap: "Prognozy dla salda zadłużenia: prosta może dawać ujemne prognozy; krzywa logistyczna pozostaje między zerem a jedynką. Punkty przedstawiają częstości zaległości w przedziałach salda długości 200 (ostatni przedział: saldo powyżej 2200), wyznaczone na danych uczących."
 prosty = make_pipeline(StandardScaler(),
                        LogisticRegression(C=np.inf, tol=1e-10, max_iter=2000))
 prosty.fit(Xu[['balance']], yu)
 liniowy = LinearRegression().fit(Xu[['balance']], yu)
 siatka = pd.DataFrame({'balance': np.linspace(0, Xu.balance.max(), 300)})
 grupy = pd.DataFrame({'balance': Xu.balance, 'y': yu})
-grupy['grupa'] = pd.qcut(grupy.balance, 10, duplicates='drop')
+grupy['grupa'] = pd.cut(grupy.balance, [*range(0, 2201, 200), np.inf],
+                        right=False)
 srednie = grupy.groupby('grupa', observed=True)[['balance', 'y']].mean()
 fig, ax = plt.subplots(figsize=(7, 4))
 ax.plot(siatka.balance, liniowy.predict(siatka), label='OLS', color=kolory[0])
 ax.plot(siatka.balance, prosty.predict_proba(siatka)[:, 1],
         label='regresja logistyczna', color=kolory[1])
-ax.scatter(srednie.balance, srednie.y, color='black', label='częstości w grupach')
+ax.scatter(srednie.balance, srednie.y, color='black', label='częstości w przedziałach')
 ax.axhline(0, color='0.7', lw=1)
 ax.set(xlabel='saldo zadłużenia', ylabel='prawdopodobieństwo zdarzenia')
 ax.legend()
@@ -99,106 +133,284 @@ plt.tight_layout()
 plt.show()
 ```
 
-Obcięcie prognoz OLS do $[0,1]$ usuwa naruszenie zakresu, ale samo w sobie
-nie tworzy modelu logistycznego. Zmieniamy zarówno klasę funkcji, jak
-i kryterium dopasowania.
+Prosta schodzi poniżej zera dla salda mniejszego niż około $576$, czyli
+dla blisko jednej trzeciej obserwacji uczących. Model logistyczny
+przewiduje przy takim saldzie ryzyko około $0{,}06\%$: małe, ale dodatnie.
+
+Obcięcie prognoz OLS do $[0,1]$ przywraca poprawny zakres, ale wszystkim
+tym klientom przypisuje ryzyko równe dokładnie zero i nie zmienia sposobu
+dopasowania prostej.
+
+Odpowiedź binarna narusza też inne założenie modelu z rozdziału
+[-@sec-regresja-liniowa]. Przy ustalonych cechach $Y$ ma rozkład
+Bernoulliego, więc
+$$
+\Var(Y\mid\X=\x)=\eta(\x)\bigl(1-\eta(\x)\bigr).
+$$
+Wariancja zależy od cech, a zatem założenie (Z2) o stałej wariancji
+błędów zwykle nie zachodzi. Taka heteroskedastyczność (sekcja
+[-@sec-heteroskedastycznosc]) psuje klasyczne błędy standardowe OLS, ale
+gdyby średnia warunkowa była liniowa, OLS nadal szacowałby ją bez
+obciążenia. Do zmiany postaci modelu skłaniają więc ujemne prognozy.
+Do wariancji $\eta(1-\eta)$ wrócimy przy dopasowaniu modelu
+logistycznego.
+
+W regresji logistycznej zmieniamy zarówno klasę funkcji (sekcja
+[-@sec-model-logistyczny]), jak i kryterium dopasowania (sekcja
+[-@sec-logistyczna-wiarygodnosc]).
 
 ## Model, szanse i współczynniki {#sec-model-logistyczny}
 
-Dla prawdopodobieństwa $q\in(0,1)$ **szansa** zdarzenia wynosi
-$q/(1-q)$. Przy $q=0.2$ szansa jest równa $1/4$: na jedno zdarzenie
-przypadają przeciętnie cztery przypadki jego braku. Logarytm szans,
-zwany **logitem**, przyjmuje dowolną wartość rzeczywistą.
-
-Model logistyczny zakłada
+Chcemy zbudować prosty model oparty, jak w rozdziale
+[-@sec-regresja-liniowa], na funkcji liniowej cech
 $$
-Y\mid\X=\x\sim\operatorname{Bernoulli}(q_{\boldsymbol\beta}(\x)),
+\beta_0+\sum_{j=1}^p\beta_jx_j.
+$$
+Funkcja liniowa przyjmuje jednak dowolne wartości rzeczywiste, więc jej
+wartości nie zawsze można czytać jako prawdopodobieństwa; widzieliśmy to
+na rysunku [-@fig-default-liniowa-logistyczna]. Nasuwa to pomysł, by
+funkcją liniową modelować nie samo prawdopodobieństwo warunkowe, lecz
+takie jego przekształcenie, które przyjmuje wartości na całej prostej,
+a nie tylko w przedziale $(0,1)$. Zbudujemy je w dwóch krokach.
+
+**Szansą** zdarzenia o prawdopodobieństwie $q\in(0,1)$ nazywamy iloraz
+$$
+\frac{q}{1-q}.
+$$
+Szansa porównuje prawdopodobieństwo zdarzenia z prawdopodobieństwem jego
+braku. W całym zbiorze *Default* zaległość ma częstość $333/10\,000$,
+więc jej szansa wynosi $333/9667\approx0{,}034$: na jednego klienta
+z zaległością przypada przeciętnie $29$ klientów bez zaległości. Funkcja
+$q\mapsto q/(1-q)$ jest rosnąca i przekształca przedział $(0,1)$ na
+$(0,\infty)$: szansa jest równa $1$ przy $q=1/2$, dąży do zera, gdy
+$q\to0$, i do nieskończoności, gdy $q\to1$. Prawdopodobieństwo
+odzyskujemy z szansy $o$ wzorem $q=o/(1+o)$.
+
+**Logitem** prawdopodobieństwa $q\in(0,1)$ nazywamy logarytm szansy:
+$$
+\operatorname{logit}(q)=\log\frac{q}{1-q}.
+$$
+Logarytm przekształca $(0,\infty)$ na całą prostą, więc logit
+przekształca $(0,1)$ na $\R$, również w sposób rosnący. Jest równy zeru
+przy $q=1/2$, ujemny dla $q<1/2$ i dodatni dla $q>1/2$, a zamiana
+zdarzenia na jego brak zmienia tylko znak: $\operatorname{logit}(1-q)=
+-\operatorname{logit}(q)$.
+
+**Model regresji logistycznej** zakłada, że przy ustalonych cechach
+$Y$ ma rozkład Bernoulliego, a liniowo od cech zależy logit jego
+parametru:
+$$
+Y\mid\X=\x\sim\operatorname{Bernoulli}(q_{\bbeta}(\x)),
 \qquad
-\log\frac{q_{\boldsymbol\beta}(\x)}{1-q_{\boldsymbol\beta}(\x)}
+\log\frac{q_{\bbeta}(\x)}{1-q_{\bbeta}(\x)}
 =\beta_0+\sum_{j=1}^p\beta_jx_j.
 $$
-Oznaczmy prawą stronę przez $s_{\boldsymbol\beta}(\x)$. Odwracając logit,
+Tak więc $q_{\bbeta}(\x)$ to prawdopodobieństwo zdarzenia $Y=1$ przy
+cechach $\x$ przewidywane przez model: model zakłada, że
+$\Prob(Y=1\mid\X=\x)=q_{\bbeta}(\x)$.
+Oznaczmy prawą stronę drugiej równości przez $s_{\bbeta}(\x)$. Odwracając logit,
 otrzymujemy **funkcję logistyczną**, czyli sigmoidę:
 $$
-q_{\boldsymbol\beta}(\x)=\sigma(s_{\boldsymbol\beta}(\x)),
+q_{\bbeta}(\x)=\sigma(s_{\bbeta}(\x)),
 \qquad \sigma(s)=\frac{1}{1+e^{-s}}.
 $$
-Liniowy jest logit, nie prawdopodobieństwo. Dla skończonych parametrów
-model zawsze daje wartości ściśle między zerem a jedynką. Symbol $\eta$
-rezerwujemy dla prawdziwego prawdopodobieństwa warunkowego; modelowe $q$
-nie musi być mu równe.
+Sigmoida rośnie od $0$ do $1$, a $\sigma(0)=1/2$. Krzywą tego kształtu
+widzieliśmy na rysunku [-@fig-default-liniowa-logistyczna]. Liniowy jest
+logit, nie prawdopodobieństwo. Dla skończonych parametrów model zawsze
+daje wartości ściśle między zerem a jedynką.
 
-Modelujemy bezpośrednio rozkład $Y$ przy danych cechach, nie określając
-rozkładu samych cech. Jest to podejście **dyskryminacyjne**. Nie wymaga
-normalności `balance` ani `income`. W rozdziale
-[-@sec-modele-generatywne] poznamy drugą drogę: modelowanie rozkładów cech
-w klasach i wyznaczanie prawdopodobieństw klas ze wzoru Bayesa.
+Zamiast logitu można użyć innego przekształcenia, byle było ciągłe,
+rosnące i przekształcało $(0,1)$ na całą prostą; wtedy także da się je
+odwrócić. Na przykład funkcja odwrotna do dystrybuanty rozkładu
+normalnego prowadzi do modelu probitowego. Logit wybieramy, ponieważ
+współczynniki dają się wtedy odczytać przez szanse, a dopasowanie
+prowadzi do prostych wzorów (sekcja [-@sec-logistyczna-wiarygodnosc]).
+Ogólny schemat takich modeli poznamy w rozdziale [-@sec-glm-poisson].
 
-### Co oznacza jednostkowa zmiana cechy?
+Symbol $\eta$ rezerwujemy dla prawdziwego prawdopodobieństwa
+warunkowego. Każdy wektor parametrów $\bbeta$ wyznacza
+funkcję $q_{\bbeta}$, ale prawdziwe $\eta$ nie musi być żadną
+z nich: jeśli prawdziwy logit nie jest liniową funkcją cech, model może
+go tylko przybliżać. Gdy parametry wyznaczymy z danych, otrzymamy
+oszacowanie $\widehat\eta=q_{\widehat{\bbeta}}$, odpowiednik
+oszacowania ([-@eq-knn-eta]) z metody $k$-NN.
 
-Jeśli zwiększymy $x_j$ o $\Delta$, pozostawiając inne cechy bez zmian,
-to logit wzrośnie o $\beta_j\Delta$, a szansa zostanie pomnożona przez
-$e^{\beta_j\Delta}$. Jest to **iloraz szans**, a nie iloraz
-prawdopodobieństw. Przy ilorazie szans równym 2 prawdopodobieństwo
-$0.1$ zmienia się na $2/11\approx0.182$, a $0.5$ na $2/3$.
+Model określa rozkład $Y$ przy danych cechach, ale nie mówi nic
+o rozkładzie samych cech. W rozdziale [-@sec-czym-jest-model] takie
+modele nazwaliśmy **dyskryminacyjnymi**. Nie wymagamy na przykład
+normalności `balance` ani `income`. W rozdziale [-@sec-modele-generatywne]
+poznamy drugą drogę: modelowanie rozkładów cech w klasach i wyznaczanie
+prawdopodobieństw klas ze wzoru Bayesa.
 
-Ogólnie, gdy wyjściowe prawdopodobieństwo wynosi $q$, nowe jest równe
+### Interpretacja współczynników
+
+Niech $\x'$ różni się od $\x$ tylko $j$-tą cechą, większą o $\Delta$.
+Wtedy $s_{\bbeta}(\x')-s_{\bbeta}(\x)=\beta_j\Delta$:
+logit zmienia się o $\beta_j\Delta$ niezależnie od wartości pozostałych
+cech. Szansa jest funkcją wykładniczą logitu, więc
+$$
+\frac{q_{\bbeta}(\x')/\bigl(1-q_{\bbeta}(\x')\bigr)}
+{q_{\bbeta}(\x)/\bigl(1-q_{\bbeta}(\x)\bigr)}
+=\frac{e^{s_{\bbeta}(\x')}}{e^{s_{\bbeta}(\x)}}
+=e^{\beta_j\Delta}.
+$$
+Szansa zostaje pomnożona przez $e^{\beta_j\Delta}$. Ten iloraz nazywamy
+**ilorazem szans**. Nie jest to iloraz prawdopodobieństw: przy ilorazie
+szans równym $2$ prawdopodobieństwo $0{,}1$ rośnie do
+$2/11\approx0{,}182$, a $0{,}5$ do $2/3$.
+
+Ogólnie, gdy wyjściowe prawdopodobieństwo wynosi $q$, nowa szansa jest
+równa $e^{\beta_j\Delta}q/(1-q)$. Ze wzoru $q=o/(1+o)$ nowe
+prawdopodobieństwo wynosi
 $$
 q'=\frac{e^{\beta_j\Delta}q}{1-q+e^{\beta_j\Delta}q}.
 $$
-Dla cechy ciągłej w modelu bez interakcji
+Dla cechy ciągłej w modelu bez interakcji pochodna prawdopodobieństwa
+wynosi
 $$
-\frac{\partial q_{\boldsymbol\beta}(\x)}{\partial x_j}
-=\beta_j q_{\boldsymbol\beta}(\x)(1-q_{\boldsymbol\beta}(\x)).
+\frac{\partial q_{\bbeta}(\x)}{\partial x_j}
+=\beta_j q_{\bbeta}(\x)(1-q_{\bbeta}(\x)).
 $$
 Ta sama zmiana logitu najmocniej zmienia prawdopodobieństwo w okolicy
-$1/2$. Dlatego współczynnik nie jest stałą zmianą prawdopodobieństwa.
+$1/2$, a najsłabiej blisko zera i jedynki. Zmiana prawdopodobieństwa
+zależy nie tylko od współczynnika, lecz także od wartości wyjściowej
+$q$.
 
-Cechy jakościowe kodujemy jak w regresji liniowej. Dla `student=1`
-współczynnik opisuje porównanie ze statusem `student=0` przy tych samych
-wartościach pozostałych cech. Nie jest to efekt przyczynowy podjęcia studiów.
-Przy interakcji `balance * student` zmiana logitu na jednostkę salda
-wynosi $\beta_{\mathrm{balance}}$ dla niestudenta i sumę tego
-współczynnika oraz współczynnika interakcji dla studenta.
+Cechy jakościowe i interakcje wprowadzamy tak jak w regresji liniowej
+(sekcje [-@sec-cechy-jakosciowe] i [-@sec-interakcje-nieliniowosc]).
+Współczynnik przy `student` porównuje studenta z niestudentem o tych
+samych wartościach pozostałych cech. Podobnie jak w sekcji
+[-@sec-model-liniowy], jest to porównanie, a nie przyczynowy efekt
+podjęcia studiów. Przy interakcji `balance * student` zmiana logitu na
+jednostkę salda wynosi $\beta_{\mathrm{balance}}$ dla niestudenta, a dla
+studenta jest sumą tego współczynnika i współczynnika interakcji.
 
 ### Liniowa granica decyzji
 
-Dla progu $t\in(0,1)$ przewidujemy klasę 1, gdy $q_{\boldsymbol\beta}(\x)\ge t$.
-Monotoniczność sigmoidy daje równoważny warunek
-$$
-\beta_0+\sum_{j=1}^p\beta_jx_j\ge\log\frac{t}{1-t}.
-$$
-Przy niezerowym wektorze współczynników granicą jest hiperpłaszczyzna;
-zmiana progu przesuwa ją równolegle. Nie oznacza to, że regresja
-logistyczna potrafi opisywać wyłącznie proste granice w oryginalnych
-zmiennych: dodanie kwadratów lub interakcji daje granice nieliniowe,
-choć model pozostaje liniowy względem współczynników.
+W sekcji [-@sec-od-prawdopodobienstw-do-decyzji] wyznaczyliśmy regułę
+o najmniejszym oczekiwanym koszcie. Jeśli fałszywy alarm kosztuje
+$c_{01}$, a przeoczenie zdarzenia $c_{10}$, klasę $1$ wybieramy, gdy
+prawdopodobieństwo zdarzenia wynosi co najmniej
+$t=c_{01}/(c_{01}+c_{10})$ [@elkan2001]. Przy równych kosztach $t=1/2$. Gdy
+przeoczenie zaległości kosztuje dziewięć razy więcej niż fałszywy alarm,
+$t=1/(1+9)=0{,}1$. Reguła jest optymalna dla prawdziwego $\eta$. Jak
+w metodzie $k$-NN, wstawiamy do niej oszacowanie, tutaj
+$q_{\bbeta}$, i przewidujemy klasę $1$, gdy
+$q_{\bbeta}(\x)\ge t$. Co tracimy przez to podstawienie, omawiamy
+w sekcji [-@sec-logistyczna-ocena].
 
-## Dopasowanie przez największą wiarygodność {#sec-logistyczna-wiarygodnosc}
+Sigmoida jest rosnąca, więc warunek $q_{\bbeta}(\x)\ge t$
+można równoważnie zapisać jako
+$$
+\beta_0+\sum_{j=1}^p\beta_jx_j\ge\operatorname{logit}(t).
+$$
+W modelu z samym saldem, dopasowanym na części uczącej (rysunek
+[-@fig-default-liniowa-logistyczna]), granica jest jednym punktem na
+osi salda. Przy progu $1/2$ przewidujemy zaległość
+dla salda od około $1950$, co dotyczy $1{,}3\%$ klientów z części
+uczącej. Przy progu $0{,}1$ granica przesuwa się do około $1540$
+i obejmuje $8{,}3\%$ klientów. Do obu wariantów kosztów wrócimy
+w sekcji [-@sec-logistyczna-default], gdzie sprawdzimy, ile przeoczeń
+i fałszywych alarmów dają na zbiorze testowym.
 
-Dla niezależnych obserwacji rozpatrujemy warunkową wiarygodność etykiet
-przy ustalonych cechach. Niech $q_i=q_{\boldsymbol\beta}(\x_i)$. Wtedy
+Przy dwóch cechach granicą jest prosta, a ogólnie, przy niezerowym
+wektorze współczynników, hiperpłaszczyzna. Zmiana progu zmienia tylko
+prawą stronę nierówności, więc przesuwa granicę równolegle. Granica
+klasyfikatora $k$-NN na rysunku [-@fig-knn-granice] może mieć dowolny
+kształt, wyznaczony przez położenie obserwacji uczących. W modelu
+logistycznym kształt granicy ustala postać modelu, a dane wyznaczają
+tylko jej położenie i kierunek. Gdy do cech dołączymy ich kwadraty lub
+iloczyny, granica wyrażona w pierwotnych cechach jest zakrzywiona, choć
+logit pozostaje liniowy względem współczynników.
+
+## Dopasowanie metodą największej wiarygodności {#sec-logistyczna-wiarygodnosc}
+
+Model logistyczny określa rozkład etykiety przy danych cechach. Dla
+obserwacji $(\x_i,y_i)$ oznaczmy $q_i=q_{\bbeta}(\x_i)$.
+Wtedy $\Prob(Y_i=1\mid\X_i=\x_i)=q_i$ oraz
+$\Prob(Y_i=0\mid\X_i=\x_i)=1-q_i$. Oba przypadki obejmuje jeden wzór
 $$
-L(\boldsymbol\beta)=\prod_{i=1}^n q_i^{y_i}(1-q_i)^{1-y_i}.
+\Prob(Y_i=y_i\mid\X_i=\x_i)=q_i^{y_i}(1-q_i)^{1-y_i},
+\qquad y_i\in\{0,1\},
 $$
-Każdy czynnik jest prawdopodobieństwem rzeczywiście zaobserwowanej
-etykiety. **Metoda największej wiarygodności** wybiera parametry, dla
-których iloczyn jest największy. Logarytm jest rosnący, więc można
-równoważnie maksymalizować sumę logarytmów. Zmieniając znak i dzieląc
-przez $n$, otrzymujemy minimalizację średniej straty:
+bo jeden z wykładników jest zawsze zerem. Jest to prawdopodobieństwo,
+które model przypisuje zaobserwowanej etykiecie. Jeśli obserwacje są
+niezależne, prawdopodobieństwo wszystkich zaobserwowanych etykiet przy
+danych cechach jest iloczynem
 $$
-J(\boldsymbol\beta)=\frac1n\sum_{i=1}^n
+L(\bbeta)=\prod_{i=1}^n q_i^{y_i}(1-q_i)^{1-y_i}.
+$$
+Traktowany jako funkcja parametrów, iloczyn ten nazywamy
+**wiarygodnością** (dokładniej: warunkową wiarygodnością etykiet przy
+danych cechach). Rozkładu cech nie modelujemy. W wiarygodności całych
+par $(\x_i,y_i)$ pojawiłby się jako dodatkowy czynnik, który nie zależy
+od $\bbeta$, więc nie wpływa na wybór parametrów.
+
+**Metoda największej wiarygodności** wybiera parametry, dla których
+$L(\bbeta)$ jest największe: przy nich zaobserwowane etykiety
+są najbardziej prawdopodobne. Ogólną definicję przypomina poniższa
+ramka.
+
+::: {.callout-note collapse="true"}
+## Przypomnienie: metoda największej wiarygodności
+Niech obserwacje $y_1,\ldots,y_n$ będą niezależne, a $i$-ta z nich ma
+funkcję prawdopodobieństwa lub gęstość $f_i(y;\theta)$, zależną od
+nieznanego parametru $\theta$. **Wiarygodnością** nazywamy funkcję
+parametru
+$$
+L(\theta)=\prod_{i=1}^n f_i(y_i;\theta),
+$$
+w której obserwacje są ustalone. Dla rozkładów dyskretnych $L(\theta)$
+jest prawdopodobieństwem otrzymania zaobserwowanych danych, gdyby
+parametr był równy $\theta$. **Estymator największej wiarygodności**
+$\widehat\theta$ maksymalizuje $L$. W praktyce maksymalizujemy logarytm
+wiarygodności $\ell(\theta)=\sum_{i=1}^n\log f_i(y_i;\theta)$: logarytm
+jest rosnący, więc maksimum jest w tym samym punkcie, a iloczyn
+zamienia się w sumę.
+
+Przykład: w modelu liniowym z rozdziału [-@sec-regresja-liniowa]
+z niezależnymi błędami o rozkładzie $\Nrozk(0,\sigma^2)$ mamy
+$$
+\ell(\bbeta)=-\frac n2\log(2\pi\sigma^2)
+-\frac{1}{2\sigma^2}\sum_{i=1}^n\bigl(y_i-\tilde\x_i^\top\bbeta\bigr)^2.
+$$
+Przy dowolnym $\sigma$ maksymalizacja $\ell$ względem $\bbeta$
+to minimalizacja sumy kwadratów reszt, a estymator największej
+wiarygodności jest estymatorem OLS. Z maksimum logarytmu
+wiarygodności korzysta kryterium AIC z sekcji [-@sec-kryteria-selekcji].
+:::
+
+Po zlogarytmowaniu $L(\bbeta)$, zmianie znaku i podzieleniu
+przez $n$ zadanie sprowadza się do minimalizacji średniej straty:
+$$
+J(\bbeta)=\frac1n\sum_{i=1}^n
 \left[-y_i\log q_i-(1-y_i)\log(1-q_i)\right].
 $$ {#eq-logistyczna-strata}
 
-Wyrażenie w nawiasie to **strata logarytmiczna** (*log-loss*, binarna
-entropia krzyżowa). Dla $y=1$ wynosi $-\log q$, a dla $y=0$:
-$-\log(1-q)$. Zdecydowanie błędna prognoza otrzymuje dużą karę.
-Przykładowo dla zdarzenia $y=1$ prognozy $q=0.5$ i $q=0.01$ dają
-straty około $0.693$ i $4.605$.
+Wyrażenie w nawiasie to strata logarytmiczna (ang. *log-loss*, binarna
+entropia krzyżowa). W rozdziale [-@sec-ocena-modeli] używaliśmy jej
+w walidacji krzyżowej do oceny gotowych prognoz prawdopodobieństwa.
+Teraz minimalizujemy jej średnią na próbie uczącej, aby wyznaczyć
+współczynniki. W języku sekcji [-@sec-trening-modelu] metoda
+największej wiarygodności jest minimalizacją ryzyka empirycznego
+ze stratą logarytmiczną w klasie modeli logistycznych.
 
-### Dlaczego uczymy prawdopodobieństwa?
+Dla $y=1$ strata wynosi $-\log q$, a dla $y=0$ jest równa
+$-\log(1-q)$. Prognoza pewna i błędna daje dużą stratę: dla zdarzenia
+$y=1$ prognozy $q=0{,}5$ i $q=0{,}01$ dają straty około $0{,}693$
+i $4{,}605$.
 
+Maksimum logarytmu wiarygodności jest równe $-nJ(\widehat{\bbeta})$.
+Kryterium AIC z sekcji [-@sec-kryteria-selekcji] ma więc dla modelu
+logistycznego z $p$ cechami postać $2nJ(\widehat{\bbeta})+2(p+1)$.
+
+### Dlaczego strata logarytmiczna?
+
+W rozdziale [-@sec-ocena-modeli] obok straty logarytmicznej pojawiła się
+strata Briera $(y-q)^2$. Obie są właściwe: ich wartość oczekiwana jest
+najmniejsza, gdy prognoza jest równa prawdziwemu prawdopodobieństwu.
+Dla straty logarytmicznej sprawdźmy to rachunkiem, który zawiera też
+ramka „Ocena prawdopodobieństw” w sekcji [-@sec-rozszerzenia-predykcji].
 Przy ustalonym $\x$ i prawdziwym prawdopodobieństwie $\eta=\eta(\x)$
 oczekiwana strata prognozy $q$ wynosi
 $$
@@ -208,71 +420,107 @@ Dla $0<\eta<1$ mamy
 $$
 r'(q)=\frac{q-\eta}{q(1-q)}.
 $$
-Pochodna jest ujemna przed $\eta$ i dodatnia za $\eta$, więc minimum
-przypada dokładnie w $q=\eta$. Dla $\eta=0$ lub $1$ minimum leży
-na odpowiednim brzegu, z naturalnym rozszerzeniem definicji straty.
-To własność ściśle właściwej reguły oceny [@gneiting2007].
+Pochodna jest ujemna dla $q<\eta$ i dodatnia dla $q>\eta$, więc minimum
+przypada dokładnie w $q=\eta$. Stratę, której wartość oczekiwana jest
+najmniejsza tylko dla $q=\eta$, nazywa się ściśle właściwą
+[@gneiting2007].
 
-Własność dotyczy wyboru spośród wszystkich prawdopodobieństw. Jeśli
-prawdziwy logit nie ma założonej postaci, model logistyczny może go tylko
-przybliżać. Dopasowanie w próbie nie gwarantuje ani małego błędu poza
-próbą, ani poprawnej kalibracji.
+Strata Briera ma tę samą własność, więc właściwość nie rozstrzyga
+wyboru. Za stratą logarytmiczną przemawiają dwa inne argumenty. Po
+pierwsze, wynika ona z modelu: jest ujemnym logarytmem wiarygodności
+rozkładu Bernoulliego. Po drugie, jako funkcja współczynników jest
+wypukła, co pokażemy niżej. Strata Briera złożona z sigmoidą wypukła nie
+jest: dla pewnych i błędnych prognoz prawie nie zmienia się wraz
+z parametrami, więc metody gradientowe z trudem z takich punktów
+wychodzą.
 
-### Jak minimalizujemy stratę?
+W rachunku z $r(q)$ prognozę $q$ wybieramy dowolnie, osobno dla każdego
+$\x$. Model logistyczny ogranicza wybór do funkcji o liniowym logicie;
+jeśli prawdziwy logit nie ma takiej postaci, model może go tylko
+przybliżać. Rachunek dotyczy ponadto straty oczekiwanej, a parametry
+dopasowujemy do skończonej próby, więc mała strata w próbie nie
+gwarantuje małej straty na nowych danych.
 
-Do wektora cech dołączamy jedynkę: $\widetilde{\x}_i=(1,\x_i^\top)^\top$,
-a przez $Z$ oznaczamy macierz tych wierszy. Wektor parametrów obejmuje
-teraz wyraz wolny. Dla $s_i=\widetilde{\x}_i^\top\boldsymbol\beta$
-pojedynczą stratę można zapisać jako
+### Minimalizacja straty
+
+Jak w sekcji [-@sec-mnk], do wektora cech dołączamy jedynkę,
+$\tilde\x_i=(1,\x_i^\top)^\top$, a przez $\X$ oznaczamy macierz
+projektową o wierszach $\tilde\x_i^\top$. Wektor parametrów obejmuje
+teraz wyraz wolny. Dla $s_i=\tilde\x_i^\top\bbeta$ stratę
+$i$-tej obserwacji można zapisać jako
 $$
 \log(1+e^{s_i})-y_i s_i.
 $$
-Jej pochodna względem $s_i$ jest równa $\sigma(s_i)-y_i$, stąd
+Jej pochodna względem $s_i$ jest równa $\sigma(s_i)-y_i=q_i-y_i$, stąd
 $$
-\nabla J(\boldsymbol\beta)=\frac1n Z^\top(\boldsymbol q-\boldsymbol y).
+\nabla J(\bbeta)=\frac1n \X^\top(\boldsymbol q-\y),
 $$
-To ważny związek z regresją liniową: aktualizacja zależy od różnic
-między prognozami a obserwacjami. Tutaj prognozy zależą jednak nieliniowo
-od parametrów. Nie otrzymujemy jednego układu równań liniowych, który
-rozwiązywałby całe zadanie. Stosujemy algorytm iteracyjny, na przykład
-metodę gradientową lub Newtona.
+gdzie $\boldsymbol q$ i $\y$ są wektorami prognoz i etykiet.
+Przyrównując gradient do zera, otrzymujemy układ
+$\X^\top(\y-\boldsymbol q)=\mathbf 0$. Równania normalne
+([-@eq-rownania-normalne]) regresji liniowej można zapisać tak samo:
+$\X^\top(\y-\X\bbeta)=\mathbf 0$. W obu przypadkach wektor
+różnic między obserwacjami a prognozami ma być ortogonalny do kolumn
+macierzy projektowej. Tutaj jednak prognozy
+$q_i=\sigma(\tilde\x_i^\top\bbeta)$ zależą od parametrów
+nieliniowo, więc układ nie jest liniowy i nie ma rozwiązania w postaci
+zamkniętego wzoru. Minimum szukamy iteracyjnie, na przykład metodą
+gradientową lub metodą Newtona.
 
-Macierz drugich pochodnych wynosi
+Macierz drugich pochodnych jest równa
 $$
-\nabla^2J(\boldsymbol\beta)=\frac1n Z^\top WZ,
+\nabla^2J(\bbeta)=\frac1n \X^\top W\X,
 \qquad W=\operatorname{diag}(q_i(1-q_i)).
 $$
-Jest dodatnio półokreślona, ponieważ dla każdego wektora $v$
-$v^\top Z^\top WZv=\sum_i q_i(1-q_i)(\widetilde{\x}_i^\top v)^2\ge0$.
-Strata jest więc wypukła: nie ma różnych izolowanych minimów lokalnych.
-Przy pełnym rzędzie kolumnowym $Z$ jest ściśle wypukła dla skończonych
-parametrów. Nie zapewnia to jeszcze istnienia minimum.
+Na przekątnej $W$ stoi wariancja $\eta(1-\eta)$ z sekcji
+[-@sec-logistyczna-odpowiedz-binarna], obliczona w modelu: z $q_i$
+w miejscu $\eta(\x_i)$. Macierz jest dodatnio półokreślona, ponieważ
+dla każdego wektora $v$
+$v^\top \X^\top W\X v=\sum_i q_i(1-q_i)(\tilde\x_i^\top v)^2\ge0$.
+Strata jest więc wypukła i każde jej minimum lokalne jest globalne.
+Przy pełnym rzędzie kolumnowym $\X$ strata jest ściśle wypukła, więc
+minimum, jeśli istnieje, jest jedyne. Wypukłość nie zapewnia jednak
+istnienia minimum; wrócimy do tego w sekcji [-@sec-logistyczna-separacja].
 
-W obliczeniach warto używać `np.logaddexp(0, s)` zamiast dosłownego
-`np.log(1 + np.exp(s))`: duży dodatni wynik liniowy może spowodować
-przepełnienie funkcji wykładniczej. Biblioteki rozwiązują również
-problemy stabilnego obliczania sigmoidy.
+::: {.callout-tip}
+## Obliczenia numeryczne
+Wzory na stratę zapisane wprost przez $q_i$ zawodzą w arytmetyce
+zmiennoprzecinkowej przy dużych $|s_i|$. Dla $s=40$ wartość
+$\sigma(s)=1-4{,}2\cdot10^{-18}$ zaokrągla się do $1$, więc dla
+obserwacji z $y=0$ obliczenie $-\log(1-q)$ daje nieskończoność, choć
+prawdziwa strata wynosi około $40$. Dlatego stratę liczymy z $s_i$, ze
+wzoru $\log(1+e^{s_i})-y_is_i$. Także ten wzór trzeba obliczać ostrożnie:
+`np.log(1 + np.exp(s))` dla $s>709$ daje przepełnienie, bo $e^s$
+przekracza największą liczbę zmiennoprzecinkową. Funkcja
+`np.logaddexp(0, s)` oblicza $\log(e^0+e^s)$ bez tego problemu.
+Z tego samego powodu sigmoidę obliczamy gotową funkcją
+`scipy.special.expit`.
+:::
 
 ## Separacja i regularyzacja {#sec-logistyczna-separacja}
 
-Rozważmy cztery obserwacje z cechami $-2,-1,1,2$ i etykietami $0,0,1,1$.
-Model $q(x)=\sigma(bx)$ dla każdego $b>0$ klasyfikuje je bezbłędnie
-przy progu $1/2$. Gdy $b$ rośnie, prawdopodobieństwa obserwowanych klas
-zbliżają się do jedności, a strata do zera. Dla żadnego skończonego $b$
-nie osiąga zera. **Nie istnieje skończony estymator największej
-wiarygodności**, mimo że problem jest wypukły.
+Rozważmy cztery obserwacje o wartościach cechy $-2,-1,1,2$ i etykietach
+$0,0,1,1$. Model $q(x)=\sigma(bx)$ dla każdego $b>0$ klasyfikuje je
+bezbłędnie przy progu $1/2$. Gdy $b$ rośnie, prawdopodobieństwa
+zaobserwowanych klas zbliżają się do jedności, a strata do zera, ale dla
+żadnego skończonego $b$ go nie osiąga. **Nie istnieje skończony estymator
+największej wiarygodności**, mimo że zadanie jest wypukłe.
 
 Ogólnie pełna separacja zachodzi, gdy istnieje wektor $v$ taki, że
-$(2y_i-1)\widetilde{\x}_i^\top v>0$ dla wszystkich obserwacji.
-Wzdłuż parametrów $av$, przy $a\to\infty$, strata dąży do zera.
-Występuje też separacja częściowa (quasi-separacja), z nierównościami
-nieostrymi i co najmniej jedną ostrą, która również może uniemożliwić
-skończoną estymację. Sam komunikat o zbieżności programu nie zastępuje
-sprawdzenia wielkości współczynników i struktury danych.
+$(2y_i-1)\tilde\x_i^\top v>0$ dla wszystkich obserwacji.
+Dla parametrów $av$ strata dąży do zera, gdy $a\to\infty$.
+Przy separacji częściowej (quasi-separacji) istnieje niezerowy wektor
+$v$, dla którego te nierówności zachodzą w wersji nieostrej, $\ge0$,
+przy czym dla części obserwacji z równością. Skończony estymator
+największej wiarygodności wtedy również nie istnieje. Algorytm
+iteracyjny może jednak zatrzymać się po kilkunastu krokach i zwrócić
+skończone, bardzo duże współczynniki, tak jakby minimum istniało (ramka
+pod rysunkiem). Bardzo duże wartości bezwzględne współczynników powinny
+skłonić do sprawdzenia, czy w danych nie zachodzi separacja.
 
 ```{python}
 #| label: fig-logistyczna-separacja
-#| fig-cap: "Przy separacji strata bez kary maleje w kierunku nieskończonego współczynnika. Kara kwadratowa zapewnia skończone minimum."
+#| fig-cap: "Przy separacji strata bez kary maleje wraz ze wzrostem współczynnika i nie osiąga minimum. Kara kwadratowa zapewnia skończone minimum."
 xs = np.array([-2., -1., 1., 2.])
 ys = np.array([0., 0., 1., 1.])
 b = np.linspace(0, 10, 300)
@@ -281,66 +529,122 @@ strata = (np.logaddexp(0, s) - ys * s).mean(axis=1)
 fig, ax = plt.subplots(figsize=(7, 3.7))
 ax.plot(b, strata, label='bez kary', color=kolory[0])
 ax.plot(b, strata + 0.05 * b**2 / 2,
-        label=r'z karą $\lambda=0.05$', color=kolory[1])
+        label=r'z karą $\lambda=0{,}05$', color=kolory[1])
 ax.set(xlabel='współczynnik b', ylabel='funkcja celu', ylim=(0, 1))
 ax.legend()
 plt.tight_layout()
 plt.show()
 ```
 
-Przenosimy teraz pomysł z rozdziału [-@sec-selekcja-regularyzacja]:
+::: {.callout-warning}
+## Separacja w scikit-learn i statsmodels
+Algorytmy optymalizacji kończą pracę, gdy gradient albo zmiana straty
+spadną poniżej zadanej tolerancji. Przy separacji oba warunki zostają
+w końcu spełnione, choć minimum nie istnieje: gdy współczynniki rosną
+wzdłuż kierunku $v$, strata maleje coraz wolniej, a gradient dąży do
+zera. Miejsce zatrzymania zależy wtedy od tolerancji, a nie od danych.
+Sprawdźmy to na czterech obserwacjach z rysunku
+[-@fig-logistyczna-separacja].
+
+```{python}
+#| label: separacja-programy
+import warnings
+for tol in [1e-4, 1e-10]:
+    m = LogisticRegression(C=np.inf, tol=tol, max_iter=10_000)
+    m.fit(xs.reshape(-1, 1), ys)
+    print(f'scikit-learn, tol={tol:g}: b = {m.coef_[0, 0]:.1f}, '
+          f'iteracje: {m.n_iter_[0]}')
+with warnings.catch_warnings(record=True) as ostrzezenia:
+    warnings.simplefilter('always')
+    wynik = sm.Logit(ys, sm.add_constant(xs)).fit(disp=False)
+print(f'statsmodels: b = {wynik.params[1]:.1f}, '
+      f'zbieżność: {wynik.mle_retvals["converged"]}')
+print('ostrzeżenia statsmodels:',
+      sorted({o.category.__name__ for o in ostrzezenia}))
+```
+
+`LogisticRegression` z `C=np.inf`, czyli bez kary, kończy pracę bez
+ostrzeżenia, a zwrócony współczynnik zależy od `tol`. `sm.Logit`
+zgłasza `PerfectSeparationWarning` i informuje o braku zbieżności.
+Domyślne `LogisticRegression()` ma `C=1`, czyli karę kwadratową, którą
+opisujemy niżej. Dlatego zwraca skończony współczynnik, ale jest on
+minimum zadania z karą, a nie estymatorem największej wiarygodności.
+:::
+
+Do straty dodajemy karę kwadratową z sekcji [-@sec-ridge]:
 $$
-J_\lambda(\boldsymbol\beta)=J(\boldsymbol\beta)
+J_\lambda(\bbeta)=J(\bbeta)
 +\frac\lambda2\sum_{j=1}^p\beta_j^2.
 $$ {#eq-logistyczna-kara}
+W rozdziale [-@sec-selekcja-regularyzacja] karę dodawaliśmy do sumy
+kwadratów reszt, a tu dodajemy ją do średniej straty, więc ta sama
+wartość $\lambda$ oznacza w obu zapisach inną siłę kary.
 
-Nie karzemy wyrazu wolnego. Przy $\lambda>0$ i obecności obu klas
-kara kwadratowa daje skończone, jednoznaczne rozwiązanie także przy
+Z tego samego powodu co w regresji grzbietowej nie karzemy wyrazu
+wolnego. Jeśli $\lambda>0$ i w próbie występują obie
+klasy, kara kwadratowa daje skończone, jednoznaczne rozwiązanie także przy
 separacji i współliniowości. Gdy wszystkie etykiety są jednakowe,
-niekarany wyraz wolny nadal może uciekać do nieskończoności.
-Alternatywą jest kara $\lambda\sum_{j=1}^p|\beta_j|$, sprzyjająca
-zerowym współczynnikom. Jej geometria jest taka sama jak dla LASSO,
-ale część opisująca dopasowanie jest teraz stratą logarytmiczną.
+niekarany wyraz wolny nadal ucieka do nieskończoności.
+Alternatywą jest znana z LASSO kara $\lambda\sum_{j=1}^p|\beta_j|$,
+sprzyjająca zerowym współczynnikom. Zmienia się tylko składnik opisujący
+dopasowanie: sumę kwadratów reszt zastępuje strata logarytmiczna.
 
-Skala cech wpływa na karę, więc standaryzujemy je wewnątrz każdej części
-uczącej CV. Siłę regularyzacji wybieramy według straty odpowiadającej
-celowi analizy. Do przewidywania prawdopodobieństw naturalny jest
-log-loss; trafność przy progu $1/2$ ignoruje wiele różnic między nimi.
+Skala cech wpływa na karę, więc przed dopasowaniem standaryzujemy cechy.
+Parametry standaryzacji wyznaczamy w każdym kroku CV tylko na części
+uczącej, inaczej dochodzi do wycieku informacji (sekcja
+[-@sec-wyciek]). Siłę regularyzacji wybieramy, jak w rozdziale
+[-@sec-ocena-modeli], według straty odpowiadającej celowi analizy. Gdy
+celem są prawdopodobieństwa, jest nią log-loss; trafność klasyfikacji
+przy progu $1/2$ nie odróżnia na przykład prognozy $0{,}51$ od $0{,}99$.
 
-W użytej implementacji `LogisticRegression` z karą $L_2$ parametr `C`
-kontroluje odwrotność siły regularyzacji. Bez wag obserwacji konwencji
-@eq-logistyczna-kara odpowiada $\lambda=1/(nC)$, gdzie $n$ jest liczbą
-obserwacji użytych w danym dopasowaniu. Większe `C` oznacza słabszą karę;
-nie jest to parametr `alpha` z regresji grzbietowej. Szczegóły tej
-normalizacji podaje [dokumentacja scikit-learn](https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression).
+W klasie `LogisticRegression` z biblioteki scikit-learn parametr `C`
+jest odwrotnością siły regularyzacji. Jeśli obserwacje nie mają wag,
+to karze kwadratowej w konwencji wzoru ([-@eq-logistyczna-kara])
+odpowiada $\lambda=1/(nC)$, gdzie $n$ jest liczbą obserwacji użytych
+w danym dopasowaniu. Większe `C` oznacza słabszą karę, odwrotnie niż
+`alpha` w regresji grzbietowej. Szczegóły tej normalizacji podaje
+[dokumentacja scikit-learn](https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression).
 
-## Prawdopodobieństwo, ranking i decyzja {#sec-logistyczna-ocena}
+## Prawdopodobieństwo, decyzja i ranking {#sec-logistyczna-ocena}
 
-Dobry model prawdopodobieństw, dobry ranking i dobra decyzja przy ustalonym
-progu to trzy powiązane, ale różne cele.
+Prognozy modelu oceniamy na trzy sposoby, zależnie od tego, do czego mają
+służyć: jako prawdopodobieństwa, jako podstawę decyzji przy ustalonym
+progu i jako ranking przypadków.
 
-**Prawdopodobieństwa** oceniamy na nowych danych przez średnią stratę
-logarytmiczną. Możemy też sprawdzić **kalibrację**: czy wśród przypadków
+Prawdopodobieństwa oceniamy na nowych danych średnią stratą
+logarytmiczną albo stratą Briera, jak w rozdziale [-@sec-ocena-modeli].
+Możemy też sprawdzić **kalibrację**: czy wśród przypadków
 z prognozą bliską $q$ zdarzenie występuje z częstością bliską $q$?
 Wykres częstości w grupach jest przybliżeniem takiej oceny. Zależy od
-podziału na grupy i przy małej liczbie zdarzeń może silnie się wahać.
-Stała prognoza częstości populacyjnej może być skalibrowana, choć
-nie rozróżnia osób o różnym ryzyku.
+podziału na grupy, a przy małej liczbie zdarzeń częstości mogą się silnie
+wahać. Sama kalibracja nie wystarcza: prognoza stała, równa częstości
+zdarzenia w populacji, jest skalibrowana, choć nie rozróżnia osób
+o różnym ryzyku.
 
-**Decyzje** wymagają progu. Przy zerowych kosztach poprawnych odpowiedzi,
-koszcie $c_{\mathrm{FP}}>0$ fałszywego alarmu i koszcie
-$c_{\mathrm{FN}}>0$ przeoczenia zdarzenia, warunkowe koszty decyzji
-1 i 0 wynoszą odpowiednio $c_{\mathrm{FP}}(1-q)$ oraz
-$c_{\mathrm{FN}}q$. Wybieramy klasę 1, gdy
-$$
-q\ge t=\frac{c_{\mathrm{FP}}}{c_{\mathrm{FP}}+c_{\mathrm{FN}}}.
-$$
-To reguła z sekcji [-@sec-od-prawdopodobienstw-do-decyzji]
-[@elkan2001]. Jest optymalna dla prawdziwego prawdopodobieństwa;
-podstawienie oszacowania tworzy regułę przybliżoną. Sam niski udział
-klasy 1 nie uzasadnia konkretnego progu ani automatycznego ważenia klas.
-Wagi klas zmieniają kryterium dopasowania i mogą zmienić interpretację
-otrzymanych prawdopodobieństw.
+Decyzje wymagają progu. W sekcji [-@sec-model-logistyczny] przywołaliśmy
+próg $t=c_{01}/(c_{01}+c_{10})$ z sekcji
+[-@sec-od-prawdopodobienstw-do-decyzji], gdzie $c_{01}$ jest kosztem
+fałszywego alarmu, a $c_{10}$ kosztem przeoczenia zdarzenia. Reguła
+„wybierz klasę 1, gdy $q_{\bbeta}(\x)\ge t$” minimalizuje oczekiwany
+koszt tylko wtedy, gdy $q_{\bbeta}(\x)$
+jest prawdziwym prawdopodobieństwem $\eta(\x)$. Model daje jedynie jego
+oszacowanie. Jeśli oszacowanie leży po tej samej stronie progu co
+$\eta(\x)$, decyzja jest taka sama jak przy znanym $\eta$. Jeśli leży po
+drugiej stronie, płacimy więcej, niż musimy (sekcja
+[-@sec-bw-klasyfikacja]). Dlatego przy progu $0{,}1$ liczy się, czy
+model dobrze szacuje małe prawdopodobieństwa, a nie tylko to, czy
+poprawnie klasyfikuje przy progu $1/2$.
+
+We wzorze na próg nie występuje częstość zdarzenia. Progu nie trzeba
+obniżać tylko dlatego, że zaległości są rzadkie: rzadkość zdarzenia jest
+już uwzględniona w prawdopodobieństwie $\eta(\x)$, które z tego powodu
+jest zwykle małe. Próg przesuwają tylko koszty.
+
+Przy rzadkiej klasie 1 stosuje się czasem ważenie klas (w scikit-learn
+`class_weight='balanced'`), które zwiększa udział rzadkiej klasy
+w funkcji straty. Zmienia to jednak kryterium dopasowania. Otrzymanych
+wartości $q$ nie można już czytać jako oszacowań $\eta$, a próg
+$c_{01}/(c_{01}+c_{10})$ przestaje do nich pasować.
 
 Dla ustalonego progu zapisujemy wyniki w macierzy pomyłek:
 
@@ -349,38 +653,86 @@ Dla ustalonego progu zapisujemy wyniki w macierzy pomyłek:
 | 0 | TN: poprawne odrzucenie | FP: fałszywy alarm |
 | 1 | FN: przeoczenie | TP: wykryte zdarzenie |
 
-Stąd **czułość** wynosi $\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$,
-**swoistość** $\mathrm{TN}/(\mathrm{TN}+\mathrm{FP})$,
-**precyzja** $\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, a **trafność**
+Na jej podstawie definiujemy **czułość**
+$\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, **swoistość**
+$\mathrm{TN}/(\mathrm{TN}+\mathrm{FP})$, **precyzję**
+$\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$ i **trafność**
 $(\mathrm{TP}+\mathrm{TN})/n$. Przy zerowym mianowniku dana miara jest
 nieokreślona. Jeśli zdarzenie jest rzadkie, reguła zawsze wybierająca
 0 ma wysoką trafność i zerową czułość.
 
-**Ranking** ocenia krzywa ROC: wraz ze zmianą progu wykreślamy czułość
-w funkcji odsetka fałszywych alarmów $1-\text{swoistość}$. Pole pod tą
-krzywą, AUC, ma interpretację prawdopodobieństwa, że losowy przypadek
-klasy 1 otrzyma wyższy wynik niż losowy przypadek klasy 0; remis liczymy
-z wagą $1/2$. Ściśle rosnące przekształcenie wyniku nie zmienia AUC,
-ale może zepsuć kalibrację i decyzje przy ustalonym progu.
+Fałszywy alarm to pole FP, a przeoczenie to pole FN. Średni koszt reguły
+na próbie $n$ obserwacji wynosi więc
+$$
+\frac{c_{01}\,\mathrm{FP}+c_{10}\,\mathrm{FN}}{n}.
+$$
+Jest to oszacowanie ryzyka reguły przy stracie kosztowej z sekcji
+[-@sec-od-prawdopodobienstw-do-decyzji]. Przy $c_{01}=c_{10}=1$ jest
+równe odsetkowi błędów, czyli $1-\text{trafność}$.
 
-ROC nie uwzględnia kosztów ani częstości klas w ocenie konkretnej
-decyzji. Przy rzadkich zdarzeniach warto równolegle oglądać precyzję
-i czułość. Nie wybieramy progu na końcowym zbiorze testowym: jeśli ma
-wynikać z danych, staje się kolejnym elementem strojenia.
+Ranking oceniamy bez ustalania progu, rozważając od razu wszystkie
+progi. Dla progu $t$ oznaczmy
+$$
+\mathrm{TPR}(t)=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
+\qquad
+\mathrm{FPR}(t)=\frac{\mathrm{FP}}{\mathrm{FP}+\mathrm{TN}}
+=1-\text{swoistość}.
+$$
+$\mathrm{TPR}$ (ang. *true positive rate*) to czułość, czyli odsetek
+zdarzeń, które reguła wykrywa. $\mathrm{FPR}$ (ang. *false positive
+rate*) to odsetek fałszywych alarmów wśród przypadków, w których
+zdarzenie nie zaszło. Każdy z nich liczymy w obrębie jednej klasy.
 
-## Analiza danych Default {#sec-logistyczna-default}
+**Krzywą ROC** (ang. *receiver operating characteristic*) nazywamy zbiór
+punktów $\bigl(\mathrm{FPR}(t),\mathrm{TPR}(t)\bigr)$ dla wszystkich
+progów $t$. Przy progu większym od wszystkich prognoz reguła nie wybiera
+klasy 1 ani razu, co daje punkt $(0,0)$. Przy $t=0$ wybiera ją zawsze,
+co daje punkt $(1,1)$. Obniżanie progu dołącza do klasy 1 kolejne
+przypadki w kolejności malejących prognoz. Niech $n_1$ i $n_0$ oznaczają
+liczby przypadków klasy 1 i 0. Każdy dołączony przypadek klasy 1 podnosi
+krzywą o $1/n_1$, a każdy przypadek klasy 0 przesuwa ją w prawo
+o $1/n_0$; przypadki o równych prognozach dają odcinek ukośny. Krzywa
+jest więc łamaną z $(0,0)$ do $(1,1)$. Jeśli model nadaje wszystkim
+przypadkom klasy 1 wyższe prognozy niż przypadkom klasy 0, krzywa
+najpierw biegnie w górę do $(0,1)$, a potem w prawo. Prognozy niezwiązane
+z etykietami dają krzywą bliską przekątnej $\mathrm{TPR}=\mathrm{FPR}$.
+
+Pole pod krzywą ROC, **AUC** (ang. *area under the curve*), streszcza
+krzywą jedną liczbą. Pole można liczyć poziomymi paskami. Przypadek
+klasy 1 dodaje pasek wysokości $1/n_1$, który zaczyna się na prawo od
+wszystkich przypadków klasy 0 z wyższą prognozą, więc jego szerokość
+jest odsetkiem przypadków klasy 0 z niższą prognozą. Suma pasków jest
+zatem odsetkiem par (przypadek klasy 1, przypadek klasy 0), które model
+uporządkował poprawnie, czyli prawdopodobieństwem, że losowo wybrany
+przypadek klasy 1 otrzyma wyższą prognozę niż losowo wybrany przypadek
+klasy 0. Pary z równymi prognozami liczymy z wagą $1/2$. Bezbłędny
+ranking ma $\mathrm{AUC}=1$, a prognoza stała $\mathrm{AUC}=1/2$.
+
+Krzywa ROC zależy tylko od kolejności prognoz. Ściśle rosnące
+przekształcenie prognoz nie zmienia więc ani krzywej, ani AUC, ale może
+zepsuć kalibrację i zmienić decyzje przy ustalonym progu. Ponieważ
+$\mathrm{TPR}$ i $\mathrm{FPR}$ liczymy osobno w każdej klasie, krzywa
+nie zależy też od częstości klas ani od kosztów. Sama nie wskazuje więc,
+który próg wybrać, i nie pokazuje, jaka część alarmów jest trafna. Przy
+rzadkich zdarzeniach warto zatem oglądać także precyzję. Progu nie
+wybieramy na zbiorze testowym: jeśli ma wynikać z danych, jest kolejnym
+strojonym parametrem.
+
+## Analiza danych *Default* {#sec-logistyczna-default}
 
 ### Model prosty i wieloraki
 
-Najpierw oszacujemy współczynniki bez kary na części uczącej. Saldo
+Najpierw sprawdzimy, jak współczynnik przy statusie studenta zależy od
+tego, jakie inne cechy uwzględnia model. Porównamy model z samym
+statusem studenta z modelem wielorakim ze wszystkimi trzema cechami.
+Oba dopasujemy bez kary na części uczącej. Saldo
 wyrazimy w setkach jednostek pieniężnych, a dochód w dziesiątkach tysięcy.
-To zmiana jednostek, która ułatwia interpretację, nie zmiana klasy
-nieregularyzowanych modeli. `statsmodels` wymaga jawnego dodania wyrazu
-wolnego.
+Zmiana jednostek ułatwia interpretację współczynników, a w modelu bez
+kary nie zmienia prognoz. W `statsmodels` wyraz wolny trzeba dodać jawnie.
 
 ```{python}
 #| label: tbl-default-wspolczynniki
-#| tbl-cap: "Współczynniki modeli bez kary na danych uczących. Wiersze oznaczają przyrost logitu na wskazaną jednostkę cechy."
+#| tbl-cap: "Współczynniki modeli bez kary dopasowanych na danych uczących. Współczynnik jest przyrostem logitu przy wzroście cechy o wskazaną jednostkę."
 Xi = pd.DataFrame({'saldo / 100': Xu.balance / 100,
                    'dochód / 10000': Xu.income / 10000,
                    'student': Xu.student})
@@ -396,27 +748,30 @@ tabela(pd.DataFrame(wsp, columns=['model', 'parametr', 'współczynnik', 'exp(ws
 ```
 
 W modelu wielorakim wzrost salda o 100 jednostek mnoży szansę zdarzenia
-przez około 1.75 przy ustalonym dochodzie i statusie studenta. Iloraz
-szans studentów względem niestudentów wynosi około 0.54, podczas gdy
-w modelu z samym statusem studenta wynosi około 1.60.
+przez około $1{,}75$ przy ustalonym dochodzie i statusie studenta. Iloraz
+szans studentów względem niestudentów wynosi około $0{,}54$, podczas gdy
+w modelu z samym statusem studenta wynosi około $1{,}60$.
 
-Porównanie współczynnika `student` w obu modelach ilustruje różnicę
-między porównaniem grup a porównaniem przy ustalonych innych cechach.
-Zmiana znaku nie jest sprzecznością: modele odpowiadają na inne pytania.
-Studentów i niestudentów mogą różnić również rozkłady salda i dochodu.
-Samo porównanie tych współczynników nie identyfikuje mechanizmu przyczynowego.
+Znak współczynnika `student` zmienia się, bo modele porównują co innego.
+Model z samym statusem porównuje całe grupy: w części uczącej ze spłatą
+zalega $4{,}5\%$ studentów i $2{,}9\%$ niestudentów. Studenci mają jednak
+przeciętnie wyższe saldo ($993$ wobec $775$), a ryzyko rośnie z saldem.
+Model wieloraki porównuje osoby o tym samym saldzie i dochodzie, a wśród
+nich studenci zalegają rzadziej.
 
-Wartości `exp(współczynnik)` przy wyrazie wolnym są szansami dla zerowych
-wartości wszystkich cech. Nie zawsze jest to interesujący profil osoby;
-centrowanie cech pozwala nadać wyrazowi wolnemu dogodniejszą interpretację.
+Wartość `exp(współczynnik)` przy wyrazie wolnym jest szansą dla zerowych
+wartości wszystkich cech. Osoba o zerowym saldzie i zerowym dochodzie
+rzadko jest użytecznym punktem odniesienia; po wycentrowaniu salda
+i dochodu wyraz wolny opisuje niestudenta o przeciętnym saldzie
+i dochodzie.
 
 ### Wybór modelu na części uczącej
 
 Porównamy model z samym saldem i model ze wszystkimi trzema cechami,
-w obu przypadkach dla tej samej siatki siły regularyzacji, obejmującej
-brak kary. Kryterium wyboru ustalamy przed oceną: średni log-loss
-w pięcioczęściowej stratyfikowanej CV. Modelem odniesienia jest stała
-prognoza częstości zdarzenia na części uczącej.
+oba na tej samej siatce wartości `C`, obejmującej brak kary. Kryterium
+wyboru jest średni log-loss w pięciokrotnej CV z warstwowym podziałem.
+Modelem odniesienia jest prognoza stała, równa częstości zdarzenia
+w części uczącej.
 
 ```{python}
 #| label: tbl-default-cv
@@ -439,29 +794,26 @@ tabela(pd.DataFrame(wiersze, columns=['cechy', 'wybrane C', 'log-loss CV']))
 wybrany = max(wyszukiwania, key=lambda k: wyszukiwania[k].best_score_)
 model_koncowy = wyszukiwania[wybrany].best_estimator_
 kolumny_koncowe = cechy[wybrany]
-display(Markdown(f'Według ustalonego kryterium wybieramy zestaw **{wybrany}**.'))
 ```
 
-CV wybiera wszystkie trzy cechy i `C=1`. Różnica względem najlepszego
-modelu z samym saldem jest niewielka (około 0.0007 jednostki log-loss);
-nie traktujemy jej jako dowodu istotnej przewagi.
+CV wybiera model ze wszystkimi trzema cechami i `C=1`. Różnica względem
+najlepszego modelu z samym saldem jest niewielka (około $0{,}0007$
+jednostki log-loss) i nie dowodzi przewagi większego modelu.
 
-Skaler jest częścią procedury, więc w każdej iteracji CV dopasowuje się
-wyłącznie do jej części uczącej. `GridSearchCV` po wyborze `C` dopasowuje
-wybrany wariant ponownie do wszystkich 7500 obserwacji uczących. Wynik
-CV służy do wyboru, a nie jako niezależna końcowa ocena zwycięzcy.
+Standaryzacja jest częścią procedury przekazanej do `GridSearchCV`, więc
+w każdym kroku CV jej parametry są wyznaczane wyłącznie na części uczącej
+tego kroku. Po wyborze `C` wybrany wariant jest dopasowywany ponownie do
+wszystkich 7500 obserwacji uczących. Wynik CV posłużył do wyboru modelu,
+więc jest oceną optymistyczną; niezależną ocenę daje dopiero zbiór
+testowy.
 
-### Końcowa ocena i dwa zastosowania
+### Końcowa ocena i dwa warianty kosztów
 
-Przyjmijmy dwa z góry określone zastosowania: jednakowe koszty pomyłek
-oraz przeoczenie dziewięć razy droższe od fałszywego alarmu. Dają one
-progi $0.5$ i $0.1$. Są to dydaktyczne założenia, nie oszacowania
-rzeczywistych kosztów kredytowych. Nie wybieramy lepszego zastosowania
-na podstawie wyników testu.
+Najpierw oceniamy prawdopodobieństwa i ranking.
 
 ```{python}
 #| label: tbl-default-test
-#| tbl-cap: "Końcowa ocena prawdopodobieństw na odłożonym zbiorze testowym. Mniejszy log-loss i większe AUC oznaczają lepszy wynik danej miary."
+#| tbl-cap: "Końcowa ocena prawdopodobieństw na zbiorze testowym. Im mniejszy log-loss i im większe AUC, tym lepiej."
 q_test = model_koncowy.predict_proba(Xt[kolumny_koncowe])[:, 1]
 q_stale = np.full(len(yt), yu.mean())
 tabela(pd.DataFrame({
@@ -470,9 +822,22 @@ tabela(pd.DataFrame({
     'AUC': [roc_auc_score(yt, q_stale), roc_auc_score(yt, q_test)]}))
 ```
 
+Log-loss wybranego modelu wynosi $0{,}072$, o połowę mniej niż dla
+prognozy stałej ($0{,}146$). AUC równe $0{,}961$ oznacza, że losowo
+wybrana osoba zalegająca ze spłatą otrzymuje wyższą prognozę niż losowo
+wybrana osoba bez zaległości w około $96\%$ przypadków. Prognoza stała
+nie porządkuje obserwacji, stąd jej AUC równe $0{,}5$.
+
+Do oceny decyzji wracamy do dwóch wariantów kosztów z sekcji
+[-@sec-model-logistyczny]: jednakowych kosztów obu pomyłek
+($c_{01}=c_{10}$) oraz przeoczenia dziewięć razy droższego od fałszywego
+alarmu ($c_{01}=1$, $c_{10}=9$). Dają one progi $0{,}5$ i $0{,}1$. Oba
+warianty przyjmujemy dla przykładu; rzeczywistych kosztów banku nie
+znamy.
+
 ```{python}
 #| label: tbl-default-progi
-#| tbl-cap: "Decyzje tego samego modelu dla dwóch z góry ustalonych progów. Ostatnia kolumna odpowiada kosztom FP = 1, FN = 9."
+#| tbl-cap: "Decyzje tego samego modelu przy dwóch progach. Ostatnia kolumna to średni koszt przy $c_{01}=1$, $c_{10}=9$."
 wyniki_progow = []
 for prog in [0.5, 0.1]:
     tn, fp, fn, tp = confusion_matrix(yt, q_test >= prog, labels=[0, 1]).ravel()
@@ -482,23 +847,27 @@ for prog in [0.5, 0.1]:
 tabela(pd.DataFrame(wyniki_progow, columns=[
     'próg', 'TN', 'FP', 'FN', 'TP', 'trafność', 'czułość',
     'swoistość', 'precyzja', 'średni koszt 1:9']))
-display(Markdown(f'Reguła zawsze wybierająca 0 ma trafność **{1-yt.mean():.3%}** '
+trafnosc_zero = f'{1-yt.mean():.2%}'.replace('.', ',')
+display(Markdown(f'Reguła zawsze wybierająca 0 ma trafność **{trafnosc_zero}** '
                  'i czułość równą zero.'))
 ```
 
-Przy progu 0.5 wykrywamy 29 z 83 zdarzeń, a przy progu 0.1 -- 61.
-Liczba fałszywych alarmów rośnie przy tym z 6 do 109. Dla kosztów
-1:9 średni koszt maleje z 0.1968 do 0.1228, mimo spadku trafności.
+Przy progu $0{,}5$ wykrywamy 29 z 83 zdarzeń, a przy progu $0{,}1$ -- 61.
+Liczba fałszywych alarmów rośnie przy tym z 6 do 109. Przy kosztach
+1:9 średni koszt maleje z $0{,}1968$ do $0{,}1228$, mimo spadku trafności.
 
-Niższy próg zwiększa zbiór osób zaklasyfikowanych do klasy 1: nie może
-zmniejszyć czułości ani zwiększyć swoistości na tej samej próbie.
-Trafność może przy tym spaść. Ocena powinna więc odpowiadać kosztom
-konkretnej decyzji, a nie jednej uniwersalnej liczbie.
+Niższy próg powiększa zbiór osób zaklasyfikowanych do klasy 1, więc na
+tej samej próbie nie może zmniejszyć czułości ani zwiększyć swoistości.
+Trafność może przy tym spaść, jak tutaj. Kierując się trafnością,
+wybralibyśmy próg $0{,}5$, przy którym średni koszt w wariancie 1:9 jest
+o $60\%$ wyższy. Regułę decyzyjną oceniamy więc średnim kosztem
+właściwym dla danego zastosowania.
 
 ```{python}
 #| label: fig-default-roc-kalibracja
-#| fig-cap: "Dwie oceny prognoz na zbiorze testowym: ranking (ROC) i kalibracja w grupach równych kwantylowo. Każda grupa kalibracji zawiera 312 lub 313 obserwacji."
+#| fig-cap: "Dwie oceny prognoz na zbiorze testowym: ranking (ROC, z zaznaczonymi regułami dla progów 0,5 i 0,1) i kalibracja w ośmiu grupach po 312 lub 313 obserwacji."
 fpr, tpr, _ = roc_curve(yt, q_test)
+y_test = np.asarray(yt)
 kal = pd.DataFrame({'q': q_test, 'y': np.asarray(yt)})
 kal['grupa'] = pd.qcut(kal.q, 8, duplicates='drop')
 kal = kal.groupby('grupa', observed=True).agg(q=('q', 'mean'),
@@ -506,7 +875,14 @@ kal = kal.groupby('grupa', observed=True).agg(q=('q', 'mean'),
 fig, axes = plt.subplots(1, 2, figsize=(10, 4))
 axes[0].plot(fpr, tpr, color=kolory[0])
 axes[0].plot([0, 1], [0, 1], '--', color='0.6')
-axes[0].set(xlabel='odsetek fałszywych alarmów', ylabel='czułość', title='ROC')
+for prog, znacznik in [(0.5, 'o'), (0.1, 's')]:
+    decyzje = q_test >= prog
+    axes[0].plot(decyzje[y_test == 0].mean(), decyzje[y_test == 1].mean(),
+                 znacznik, color=kolory[1],
+                 label=f'próg {prog:g}'.replace('.', ','))
+axes[0].legend(loc='lower right')
+axes[0].set(xlabel='FPR (odsetek fałszywych alarmów)',
+            ylabel='TPR (czułość)', title='ROC')
 granica = max(kal.q.max(), kal.czestosc.max()) * 1.15
 axes[1].plot([0, granica], [0, granica], '--', color='0.6')
 axes[1].scatter(kal.q, kal.czestosc, color=kolory[1])
@@ -516,11 +892,31 @@ plt.tight_layout()
 plt.show()
 ```
 
-Punkty kalibracji opisują średnie w grupach, nie weryfikują poprawności
-każdej indywidualnej prognozy. Zwłaszcza górna grupa może obejmować szeroki
-zakres ryzyka. Wykres służy tu końcowej diagnozie. Gdyby skłonił nas do
-zmiany modelu lub dodatkowej kalibracji, potrzebowalibyśmy nowych danych
-do niezależnej oceny zmienionej procedury.
+Krzywa ROC biegnie blisko lewego górnego rogu, zgodnie z AUC równym
+$0{,}961$. Zaznaczone punkty to reguły z tabeli
+[-@tbl-default-progi]. Przy progu $0{,}5$ reguła wykrywa $35\%$ zdarzeń
+($29$ z $83$) przy $0{,}25\%$ fałszywych alarmów ($6$ z $2417$). Przy
+progu $0{,}1$ wykrywa $73\%$ zdarzeń przy $4{,}5\%$ fałszywych alarmów.
+Obniżenie progu przesuwa regułę po krzywej w prawo i w górę.
+
+Na wykresie kalibracji punkty leżą blisko przekątnej: w sześciu
+najniższych grupach średnie prognozy i częstości są mniejsze niż $1\%$,
+a w najwyższej średniej prognozie $0{,}20$ odpowiada częstość $0{,}23$.
+Najwyższa grupa obejmuje jednak prognozy od $0{,}04$ do $0{,}92$, więc
+o kalibracji przy dużym ryzyku wykres mówi niewiele. Gdyby skłonił nas
+do zmiany modelu lub dodatkowej kalibracji, zmienioną procedurę trzeba
+by ocenić na nowych danych.
+
+Wróćmy do pytań ze wstępu. Ryzyko zaległości szybko rośnie z saldem:
+w modelu wielorakim każde $100$ jednostek salda mnoży szansę zaległości
+przez około $1{,}75$. Dochód i status studenta niewiele poprawiają
+prognozy: w CV model ze wszystkimi cechami wygrywa z modelem z samym
+saldem o około $0{,}0007$ jednostki log-loss. Status studenta zmienia
+natomiast interpretację: studenci zalegają częściej niż pozostali
+klienci, ale rzadziej niż klienci o tym samym saldzie i dochodzie,
+którzy nie studiują. Próg, od którego traktujemy klienta jako
+zagrożonego, nie wynika z danych, tylko z kosztów pomyłek: przy kosztach
+1:9 próg $0{,}5$ daje średni koszt o $60\%$ wyższy niż próg $0{,}1$.
 
 ## Rozszerzenie: Newton i wnioskowanie o współczynnikach {#sec-logistyczna-newton}
 
@@ -530,34 +926,56 @@ Wymagane są rachunek macierzowy, drugie pochodne i przybliżenie normalne estym
 Tekst główny i zadania podstawowe z tej sekcji nie korzystają.
 :::
 
-Dla modelu bez kary krok Newtona rozwiązuje układ
+W modelu bez kary w kroku Newtona rozwiązujemy układ
 $$
-Z^\top WZ\,\Delta=Z^\top(\boldsymbol y-\boldsymbol q),
-\qquad \boldsymbol\beta_{\mathrm{nowa}}=\boldsymbol\beta+\Delta.
+\X^\top W\X\,\Delta=\X^\top(\y-\boldsymbol q),
+\qquad \bbeta_{\mathrm{nowa}}=\bbeta+\Delta.
 $$
-Nie trzeba obliczać jawnej macierzy odwrotnej. Definiując roboczą
-odpowiedź $\boldsymbol z=Z\boldsymbol\beta+W^{-1}(\boldsymbol y-\boldsymbol q)$,
-możemy ten sam krok zapisać jako ważone najmniejsze kwadraty:
+Jest to krok $\bbeta_{\mathrm{nowa}}=\bbeta-[\nabla^2J(\bbeta)]^{-1}
+\nabla J(\bbeta)$ z gradientem i hesjanem z sekcji
+[-@sec-logistyczna-wiarygodnosc]; czynniki $1/n$ się skracają.
+Macierzy odwrotnej nie trzeba wyznaczać jawnie. Definiując odpowiedź
+roboczą $\boldsymbol z=\X\bbeta+W^{-1}(\y-\boldsymbol q)$,
+możemy ten sam krok zapisać jako
 $$
-Z^\top WZ\,\boldsymbol\beta_{\mathrm{nowa}}=Z^\top W\boldsymbol z.
+\X^\top W\X\,\bbeta_{\mathrm{nowa}}=\X^\top W\boldsymbol z.
 $$
-Ponieważ zarówno odpowiedź robocza, jak i wagi zależą od aktualnych
-parametrów, powtarzamy dopasowanie. Stąd nazwa **iteracyjnie ważone
-najmniejsze kwadraty** (IRLS). W praktyce tłumienie kroku może zapobiegać
-wzrostowi straty; bardzo małe wagi i separacja utrudniają obliczenia.
+To równania normalne ważonej metody najmniejszych kwadratów z ramki
+w sekcji [-@sec-heteroskedastycznosc], z odpowiedzią $\boldsymbol z$
+i wagami $q_i(1-q_i)$. Wagi mają tu ten sam sens co tam. Składnik
+losowy odpowiedzi roboczej, $(y_i-q_i)/(q_i(1-q_i))$, ma w modelu
+wariancję $1/(q_i(1-q_i))$, więc waga jest odwrotnością wariancji:
+obserwacje z prognozą bliską $0$ lub $1$ niosą najmniej pewną
+odpowiedź roboczą i dostają najmniejszą wagę. Ponieważ zarówno odpowiedź
+robocza, jak i wagi zależą od aktualnych parametrów, powtarzamy
+dopasowanie. Stąd nazwa **iteracyjnie ważone najmniejsze kwadraty**
+(IRLS). Pełny krok może zwiększyć stratę; zapobiega
+temu jego skracanie. Obliczenia utrudniają też bardzo małe wagi, które
+pojawiają się między innymi przy separacji.
 
 Przy poprawnym modelu, niezależnych obserwacjach, identyfikowalności
 i warunkach regularności estymator największej wiarygodności ma
-asymptotycznie rozkład normalny. Szacujemy jego macierz kowariancji przez
-$(Z^\top\widehat W Z)^{-1}$. Nie dzielimy jej ponownie przez $n$:
-macierz $Z^\top\widehat W Z$ jest informacją dla całej próby.
-Przybliżony przedział Walda dla współczynnika ma postać
-$\widehat\beta_j\pm1.96\,\mathrm{SE}(\widehat\beta_j)$; końce przedziału
-ilorazu szans otrzymujemy przez potęgowanie podstawy $e$.
+asymptotycznie rozkład normalny. Jego macierz kowariancji szacujemy przez
+$(\X^\top\widehat W\X)^{-1}$, gdzie $\widehat W$ zawiera prognozy
+w punkcie $\widehat{\bbeta}$. Czynnik $1/n$ z definicji $J$ tu nie
+występuje: macierz $\X^\top\widehat W\X$ jest informacją dla całej próby.
+Jest to odpowiednik macierzy
+$\sigma^2(\X^\top\X)^{-1}=(\X^\top\sigma^{-2}\mathbf I\,\X)^{-1}$
+z twierdzenia [-@thm-mnk-momenty]: rolę wspólnej odwrotności wariancji
+$1/\sigma^2$ pełnią wagi $q_i(1-q_i)$, czyli odwrotności wariancji
+odpowiedzi roboczej.
+Błąd standardowy $\mathrm{SE}(\widehat\beta_j)$ to pierwiastek
+odpowiedniego elementu przekątnej. Przedziały budujemy jak w sekcji
+[-@sec-wnioskowanie-mnk], ale z kwantylem rozkładu normalnego zamiast
+rozkładu $t$, bo uzasadnienie jest tylko asymptotyczne. Przybliżony
+przedział ufności Walda dla współczynnika ma postać
+$\widehat\beta_j\pm1{,}96\,\mathrm{SE}(\widehat\beta_j)$; przedział dla
+ilorazu szans otrzymujemy, obliczając funkcję wykładniczą od końców
+przedziału dla $\beta_j$.
 
 ```{python}
 #| label: tbl-default-przedzialy
-#| tbl-cap: "Przybliżone przedziały 95% ilorazów szans w z góry określonym modelu wielorakim bez kary."
+#| tbl-cap: "Przybliżone 95-procentowe przedziały ufności dla ilorazów szans w modelu wielorakim bez kary."
 m = modele_opisowe['wieloraki']
 przedzialy = m.conf_int()
 tabela(pd.DataFrame({'cecha': m.params.index[1:],
@@ -566,11 +984,11 @@ tabela(pd.DataFrame({'cecha': m.params.index[1:],
                      'górny koniec': np.exp(przedzialy.iloc[1:, 1])}))
 ```
 
-To przedziały dla modelu ustalonego przed dopasowaniem, nie dla
-współczynników zwycięzcy CV. Automatyczne przeniesienie tych wzorów
-na estymator z karą lub po selekcji pomija wpływ procedury wyboru.
-Przy separacji, niewielkiej liczbie zdarzeń lub bardzo dużych
-współczynnikach przybliżenie Walda może być szczególnie zawodne.
+Przedziały dotyczą modelu wielorakiego bez kary, którego postać
+ustaliliśmy przed dopasowaniem. Do modelu wybranego w CV tych wzorów nie
+stosujemy: pomijają one wpływ kary i wyboru modelu na rozkład estymatora.
+Przybliżenie Walda zawodzi też przy separacji, niewielkiej liczbie
+zdarzeń lub bardzo dużych współczynnikach.
 
 ## Rozszerzenie: więcej niż dwie klasy {#sec-logistyczna-softmax}
 
@@ -580,71 +998,73 @@ Wymagane są rachunek prawdopodobieństwa dla rozkładu dyskretnego i własnośc
 Tekst główny i zadania podstawowe z tej sekcji nie korzystają.
 :::
 
-Dla klas $1,\ldots,K$ przypisujemy każdej wynik liniowy
+Każdej z klas $1,\ldots,K$ przypisujemy funkcję liniową cech
 $s_k(\x)=\beta_{k0}+\sum_j\beta_{kj}x_j$ i definiujemy **softmax**:
 $$
 q_k(\x)=\frac{e^{s_k(\x)}}{\sum_{l=1}^K e^{s_l(\x)}}.
 $$
 Prawdopodobieństwa są dodatnie i sumują się do jedności. Dodanie tej
-samej funkcji liniowej do wszystkich wyników niczego nie zmienia,
+samej funkcji liniowej do wszystkich $s_k$ nie zmienia prawdopodobieństw,
 więc pełna parametryzacja nie jest identyfikowalna. Możemy ustalić
-$s_K=0$ i interpretować pozostałe wyniki jako
+$s_K=0$ i interpretować pozostałe funkcje jako
 $\log(q_k/q_K)$. Dla dwóch klas otrzymujemy model logistyczny.
 
-Minimalizujemy $-n^{-1}\sum_i\log q_{y_i}(\x_i)$. Przy stracie 0--1
-wybieramy klasę o największym prawdopodobieństwie. Przy ogólnej macierzy
-kosztów $C_{ka}$ (prawdziwa klasa $k$, decyzja $a$) minimalizujemy
-$\sum_k C_{ka}q_k(\x)$. Nie ma wtedy jednego wspólnego progu binarnego.
+Parametry dopasowujemy, minimalizując średnią stratę logarytmiczną
+$-n^{-1}\sum_i\log q_{y_i}(\x_i)$. Przy stracie 0--1
+wybieramy klasę o największym prawdopodobieństwie. Przy ogólnej tabeli
+kosztów $c_{ka}$ (prawdziwa klasa $k$, decyzja $a$) stosujemy regułę
+([-@eq-regula-kosztowa]) z $q_k$ w miejscu $\eta_k$: wybieramy decyzję
+$a$ minimalizującą $\sum_k c_{ka}q_k(\x)$. Takiej reguły nie da się
+na ogół sprowadzić do jednego progu.
 
-Osobne modele „jedna klasa przeciw reszcie” są inną konstrukcją:
-ich surowe prognozy nie muszą sumować się do jedności. Nie należy
-utożsamiać ich z jednym modelem softmax. W implementacji softmax
-odejmujemy od wszystkich wyników ich maksimum przed potęgowaniem,
-co zachowuje prawdopodobieństwa i ogranicza ryzyko przepełnienia.
+Osobne modele „jedna klasa przeciw reszcie” są inną konstrukcją niż
+softmax: ich surowe prognozy nie muszą sumować się do jedności.
+W implementacji softmax odejmujemy od wszystkich $s_k$ ich maksimum
+przed obliczeniem funkcji wykładniczej, co nie zmienia prawdopodobieństw
+i zapobiega przepełnieniu.
 
 ## Uwagi bibliograficzne {.unnumbered}
 
 Przystępne omówienie regresji logistycznej, interpretacji współczynników
-i danych Default przedstawiają @islp. Szersze ujęcie klasyfikacji liniowej,
-estymacji i regularyzacji dają @esl. Przy lekturze warto porównywać
-konwencje normalizacji funkcji celu: suma i średnia strat wymagają
-innej skali współczynnika kary.
+i danych *Default* przedstawiają @islp [rozdz. 4]. Szerzej o klasyfikacji
+liniowej, estymacji i regularyzacji piszą @esl [rozdz. 4]. Przy lekturze
+warto porównywać konwencje normalizacji funkcji celu: suma i średnia strat
+wymagają innej skali współczynnika kary.
 
-Ujęcie przez warunkowy rozkład Bernoulliego, entropię krzyżową i model
-wieloklasowy rozwijają @bishop2006 oraz @murphy2022. Ta perspektywa
-prowadzi do uogólnionych modeli liniowych w następnym rozdziale,
-a później do sieci neuronowych: sigmoida zastosowana do wyniku liniowego
-będzie punktem wyjścia do budowania kolejnych warstw.
+Model jako warunkowy rozkład Bernoulliego, entropię krzyżową i model
+wieloklasowy opisują @bishop2006 oraz @murphy2022. Od takiego ujęcia
+zaczynają się uogólnione modele liniowe z następnego rozdziału, a później
+sieci neuronowe: sigmoida zastosowana do funkcji liniowej będzie punktem
+wyjścia do budowania kolejnych warstw.
 
 Własności reguł oceny prawdopodobieństw analizują @gneiting2007.
 Rozróżnienie estymacji prawdopodobieństw i decyzji przy różnych kosztach
-omawia @elkan2001. Wspólny wniosek metodologiczny jest istotny dla
-praktyki: wybór progu i ocena rankingu nie zastępują sprawdzenia jakości
-samych prawdopodobieństw.
+omawia @elkan2001. Z obu prac wynika, że wybór progu i ocena rankingu
+nie zastępują sprawdzenia jakości samych prawdopodobieństw.
 
 ## Zadania {.unnumbered}
 
 ::: {#exr-logistyczne-szanse}
-Model ma postać $q(x)=\sigma(-3+0.8x)$.
+Model ma postać $q(x)=\sigma(-3+0{,}8x)$.
 
-a) Oblicz prawdopodobieństwo i szansę zdarzenia dla $x=0,2,4$.
+a) Oblicz prawdopodobieństwo i szansę zdarzenia dla $x=0$, $2$ i $4$.
 b) Oblicz iloraz szans przy wzroście $x$ o 2. Czy taki sam jest iloraz prawdopodobieństw?
-c) Wyznacz $x$, dla którego prawdopodobieństwo wynosi $0.1$, $0.5$ i $0.9$.
+c) Wyznacz $x$, dla którego prawdopodobieństwo wynosi $0{,}1$, $0{,}5$ i $0{,}9$.
 :::
 
 ::: {#exr-logistyczna-interakcja}
-Logit modelu wynosi $-2+0.4x-0.7s+0.3xs$, gdzie $s\in\{0,1\}$.
+Logit modelu wynosi $-2+0{,}4x-0{,}7s+0{,}3xs$, gdzie $s\in\{0,1\}$.
 
 a) Zinterpretuj zmianę szans na jednostkę $x$ w obu grupach.
 b) Wyznacz iloraz szans grupy $s=1$ względem $s=0$ przy ustalonym $x$.
-c) Dla jakiego $x$ oba prawdopodobieństwa są równe? Wyjaśnij, dlaczego sam współczynnik $-0.7$ nie opisuje różnicy grup dla każdego $x$.
+c) Dla jakiego $x$ prawdopodobieństwa w obu grupach są równe? Wyjaśnij, dlaczego sam współczynnik $-0{,}7$ nie opisuje różnicy między grupami dla każdego $x$.
 :::
 
 ::: {#exr-logistyczna-granica}
 Niech $q(x_1,x_2)=\sigma(-1+2x_1-x_2)$.
 
-a) Narysuj granice decyzji dla progów $0.5$ i $0.2$ i zaznacz obszary klasy 1.
-b) Zastąp wynik liniowy przez $-1+x_1^2+x_2^2$. Jaki kształt ma granica przy progu $0.5$?
+a) Narysuj granice decyzji dla progów $0{,}5$ i $0{,}2$ i zaznacz obszary klasy 1.
+b) Zastąp funkcję liniową $-1+2x_1-x_2$ przez $-1+x_1^2+x_2^2$. Jaki kształt ma granica przy progu $0{,}5$?
 c) Wyjaśnij, w jakim sensie drugi model nadal jest liniowy względem parametrów.
 :::
 
@@ -652,41 +1072,50 @@ c) Wyjaśnij, w jakim sensie drugi model nadal jest liniowy względem parametró
 Model zawiera tylko wyraz wolny, a w próbie jest $m$ jedynek i $n-m$ zer.
 
 a) Dla $0<m<n$ wyprowadź estymator największej wiarygodności prawdopodobieństwa i wyrazu wolnego.
-b) Zbadaj przypadki $m=0$ i $m=n$. Rozróżnij estymację prawdopodobieństwa w $[0,1]$ od estymacji skończonego logitu.
-c) Sprawdź, że równanie gradientu dla wyrazu wolnego wymusza równość średniej prognozy i częstości zdarzenia w próbie, także w modelu z cechami bez kary, o ile skończone minimum istnieje. Dlaczego nie dowodzi to kalibracji na nowych danych?
+b) Zbadaj przypadki $m=0$ i $m=n$. Odróżnij estymację prawdopodobieństwa w $[0,1]$ od estymacji skończonego logitu.
+c) Wykaż, że równanie gradientu dla wyrazu wolnego wymusza równość średniej prognozy i częstości zdarzenia w próbie. Dotyczy to także modelu z cechami, jeśli nie ma kary i skończone minimum istnieje. Dlaczego nie dowodzi to kalibracji na nowych danych?
 :::
 
 ::: {#exr-logistyczna-separacja}
 Dane to $x=(-2,-1,1,2)$ oraz $y=(0,0,1,1)$, a model ma postać $q(x)=\sigma(bx)$.
 
 a) Wykaż, że strata logarytmiczna jest dodatnia dla każdego skończonego $b$ i dąży do zera, gdy $b\to\infty$.
-b) Porównaj błąd klasyfikacji i log-loss dla $b=1,5,20$.
-c) Dodaj karę $\lambda b^2/2$ i numerycznie znajdź minimum dla $\lambda=0.01,0.1,1$. Opisz zmianę współczynnika i prawdopodobieństw.
+b) Porównaj błąd klasyfikacji i log-loss dla $b=1$, $5$ i $20$.
+c) Dodaj karę $\lambda b^2/2$ i numerycznie znajdź minimum dla $\lambda\in\{0{,}01;\ 0{,}1;\ 1\}$. Opisz zmianę współczynnika i prawdopodobieństw.
 :::
 
 ::: {#exr-logistyczny-ranking}
-Cztery obserwacje mają etykiety $(0,1,0,1)$ i prognozy $(0.1,0.4,0.3,0.8)$.
+Cztery obserwacje mają etykiety $(0,1,0,1)$ i prognozy $(0{,}1;\ 0{,}4;\ 0{,}3;\ 0{,}8)$.
 
-a) Oblicz log-loss, AUC i macierz pomyłek przy progu $0.5$.
+a) Oblicz log-loss, AUC i macierz pomyłek przy progu $0{,}5$.
 b) Przekształć prognozy przez $q\mapsto q^2$ i powtórz obliczenia.
 c) Wyjaśnij, które wyniki muszą pozostać bez zmian dla dowolnego ściśle rosnącego przekształcenia prognoz, a które mogą się zmienić.
 :::
 
 ::: {#exr-logistyczny-koszt}
-Zdarzenie występuje z częstością $0.02$. Pewna reguła ma czułość $0.8$ i swoistość $0.95$.
+Zdarzenie występuje z częstością $0{,}02$. Pewna reguła ma czułość $0{,}8$ i swoistość $0{,}95$.
 
 a) Oblicz oczekiwane liczby TP, FP, FN i TN w próbie 10000 osób oraz precyzję i trafność.
-b) Oblicz średni koszt przy $c_{\mathrm{FP}}=1$, $c_{\mathrm{FN}}=20$ i porównaj z regułą zawsze wybierającą 0.
+b) Oblicz średni koszt przy koszcie fałszywego alarmu $c_{01}=1$ i koszcie przeoczenia $c_{10}=20$ i porównaj z regułą zawsze wybierającą 0.
 c) Jaki próg byłby optymalny dla prawdziwych prawdopodobieństw przy tych kosztach? Dlaczego sama znajomość czułości i swoistości nie pozwala ustalić, jaki próg wykorzystano w opisanej regule?
 :::
 
 ::: {#exr-default-procedura}
-Przeprowadź analizę Default z nowym, ustalonym ziarnem podziału danych.
+Przeprowadź analizę danych *Default* z nowym, ustalonym ziarnem podziału.
 
 a) Przed obliczeniami określ zestawy cech, siatkę regularyzacji i kryterium wyboru. Uwzględnij model z interakcją salda i statusu studenta.
 b) Wybierz model przez CV, ze standaryzacją wewnątrz każdej części uczącej.
-c) Na odłożonym teście porównaj go ze stałą prognozą częstości. Podaj log-loss, AUC i macierz pomyłek dla progu wynikającego z ustalonych wcześniej kosztów.
+c) Na zbiorze testowym porównaj go z prognozą stałą, równą częstości zdarzenia w części uczącej. Podaj log-loss, AUC i macierz pomyłek dla progu wynikającego z ustalonych wcześniej kosztów.
 d) Porównaj wnioski z przykładem w tekście. Nie zmieniaj procedury na podstawie wyniku testowego; wyjaśnij, jak należałoby ocenić taką zmienioną procedurę.
+:::
+
+::: {#exr-default-knn}
+Porównaj na danych *Default* model logistyczny z samym saldem z metodą $k$-NN, która szacuje $\eta$ jako odsetek zaległości wśród $k$ klientów o najbliższym saldzie. Użyj podziału na część uczącą i testową z tekstu.
+
+a) Wybierz $k$ przez pięciokrotną warstwową CV na części uczącej według log-loss. Co zrobisz z oszacowaniami $\widehat\eta=0$ i $\widehat\eta=1$, przy których log-loss może być nieskończony? Dlaczego ten zabieg musi być częścią ocenianej procedury?
+b) Narysuj oba oszacowania $\widehat\eta$ w funkcji salda razem z częstościami w grupach z rysunku [-@fig-default-liniowa-logistyczna]. Gdzie oszacowanie $k$-NN zmienia się skokami i jak wielkość skoku zależy od $k$?
+c) Porównaj oba modele na zbiorze testowym: log-loss, AUC i średni koszt przy $c_{01}=1$, $c_{10}=9$.
+d) Dodaj dochód i status studenta. Co trzeba zrobić ze skalą cech w metodzie $k$-NN, a czego nie trzeba robić w modelu logistycznym bez kary?
 :::
 
 ::: {#exr-logistyczny-newton}
@@ -700,10 +1129,10 @@ c) Sprawdzaj stratę po każdym kroku. Wyjaśnij, co trzeba zmienić w algorytmi
 
 ::: {#exr-logistyczny-softmax}
 **Rozszerzenie: softmax.** Wymagane są własności funkcji wykładniczej i rozkładu dyskretnego.
-Dla trzech klas przyjmij wyniki $s_1=x$, $s_2=-x$, $s_3=0$.
+Dla trzech klas przyjmij funkcje $s_1=x$, $s_2=-x$, $s_3=0$.
 
-a) Oblicz prawdopodobieństwa dla $x=-1,0,1$.
-b) Dodaj $2+3x$ do wszystkich wyników i sprawdź niezmienniczość prawdopodobieństw.
+a) Oblicz prawdopodobieństwa dla $x=-1$, $0$ i $1$.
+b) Dodaj $2+3x$ do wszystkich trzech funkcji i sprawdź niezmienniczość prawdopodobieństw.
 c) Wyznacz obszary decyzji przy stracie 0--1, uwzględniając remisy.
 d) Zapisz ujemną log-wiarygodność dla jednej obserwacji z klasy 2 i porównaj ją z sumą trzech niezależnych binarnych strat logistycznych. Dlaczego są to inne modele?
 :::

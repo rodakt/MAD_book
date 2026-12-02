@@ -388,7 +388,7 @@ window.Quarto = {
   <ul class="collapse">
   <li><a href="#brak-liniowości" id="toc-brak-liniowości" class="nav-link" data-scroll-target="#brak-liniowości"><span class="header-section-number">6.8.1</span> Brak liniowości</a></li>
   <li><a href="#skorelowane-błędy" id="toc-skorelowane-błędy" class="nav-link" data-scroll-target="#skorelowane-błędy"><span class="header-section-number">6.8.2</span> Skorelowane błędy</a></li>
-  <li><a href="#heteroskedastyczność" id="toc-heteroskedastyczność" class="nav-link" data-scroll-target="#heteroskedastyczność"><span class="header-section-number">6.8.3</span> Heteroskedastyczność</a></li>
+  <li><a href="#sec-heteroskedastycznosc" id="toc-sec-heteroskedastycznosc" class="nav-link" data-scroll-target="#sec-heteroskedastycznosc"><span class="header-section-number">6.8.3</span> Heteroskedastyczność</a></li>
   <li><a href="#obserwacje-odstające-i-wpływowe" id="toc-obserwacje-odstające-i-wpływowe" class="nav-link" data-scroll-target="#obserwacje-odstające-i-wpływowe"><span class="header-section-number">6.8.4</span> Obserwacje odstające i wpływowe</a></li>
   <li><a href="#współliniowość" id="toc-współliniowość" class="nav-link" data-scroll-target="#współliniowość"><span class="header-section-number">6.8.5</span> Współliniowość</a></li>
   </ul></li>
@@ -592,7 +592,7 @@ Rysunek&nbsp;6.2: Regresja sprzedaży względem budżetu telewizyjnego metodą n
 \mathrm{RSS}(\bbeta) = \sum_{i=1}^{n} \big(y_i - \beta_0 - \beta_1 x_{i1}
 - \dots - \beta_p x_{ip}\big)^2
 \tag{6.4}\]</span></span> jest funkcją wektora współczynników <span class="math inline">\(\bbeta = (\beta_0, \dots, \beta_p)^\top\)</span>, a OLS wybiera minimalizujący ją wektor <span class="math inline">\(\widehat{\bbeta}\)</span>. Wzór na rozwiązanie podamy w następnej podsekcji; na razie liczy je funkcja <code>dopasuj</code>. Dopasujmy model (<a href="#eq-model-reklama" class="quarto-xref"><span>6.2</span></a>) ze wszystkimi trzema mediami i porównajmy jego współczynniki ze współczynnikami trzech regresji z jedną cechą.</p>
-<div id="4e1da71e" class="cell" data-execution_count="4">
+<div id="955d9c61" class="cell" data-execution_count="4">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>wielokrotna <span class="op">=</span> dopasuj(media)</span>
@@ -836,7 +836,7 @@ Rysunek&nbsp;6.3: Estymator OLS w <span class="math inline">\(10\,000\)</span> p
 \tag{6.16}\]</span></span> Całkowita zmienność wyniku rozkłada się na część odtworzoną przez model i część resztową. <strong>Współczynnik determinacji</strong> <span id="eq-r2"><span class="math display">\[
 R^2 = 1 - \frac{\mathrm{RSS}}{\mathrm{TSS}} = \frac{\mathrm{ESS}}{\mathrm{TSS}}
 \tag{6.17}\]</span></span> to odsetek zmienności <span class="math inline">\(y\)</span> w próbie odtworzony przez model; leży w przedziale <span class="math inline">\([0, 1]\)</span>. Dla jednej cechy jest równy kwadratowi współczynnika korelacji z próby, <span class="math inline">\(R^2 = r^2\)</span> (<a href="#exr-mnk-regresja-prosta" class="quarto-xref">Zadanie&nbsp;<span>6.1</span></a>).</p>
-<div id="96e0180f" class="cell" data-execution_count="6">
+<div id="7fee286d" class="cell" data-execution_count="6">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
@@ -911,7 +911,7 @@ R^2_{\mathrm{adj}} = 1 - \frac{\mathrm{RSS}/(n - p - 1)}{\mathrm{TSS}/(n - 1)},
 <p>Z twierdzenia <a href="#thm-mnk-momenty" class="quarto-xref"><span>6.2</span></a> wariancja <span class="math inline">\(\widehat\beta_j\)</span> to <span class="math inline">\(\sigma^2 v_{jj}\)</span>, gdzie <span class="math inline">\(v_{jj}\)</span> jest <span class="math inline">\(j\)</span>-tym elementem przekątnej <span class="math inline">\((\X^\top\X)^{-1}\)</span> (numerując od zera). Odchylenie standardowe <span class="math inline">\(\sigma\sqrt{v_{jj}}\)</span> to szerokość histogramu z rysunku <a href="#fig-mnk-rozklad" class="quarto-xref"><span>6.3</span></a>: mówi, o ile oszacowanie typowo zmienia się między próbami. Zastępując nieznane <span class="math inline">\(\sigma\)</span> przez <span class="math inline">\(\widehat\sigma\)</span> z (<a href="#eq-sigma-daszek" class="quarto-xref"><span>6.15</span></a>), otrzymujemy <strong>błąd standardowy</strong> <span class="math display">\[
 \mathrm{SE}(\widehat\beta_j) = \widehat\sigma\sqrt{v_{jj}} .
 \]</span> Pakiet <code>statsmodels</code> podaje błędy standardowe razem z pozostałymi wielkościami omawianymi w tej sekcji. Dla modelu z trzema mediami:</p>
-<div id="e3441c1c" class="cell" data-execution_count="7">
+<div id="4640ca78" class="cell" data-execution_count="7">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>model_pelny <span class="op">=</span> sm.OLS(reklama[<span class="st">"sales"</span>], sm.add_constant(reklama[media])).fit()</span>
@@ -1032,7 +1032,7 @@ p = \Prob_{H_0}\big(|T| \ge |t_{\mathrm{obs}}|\big)
 <section id="test-f" class="level3" data-number="6.5.3">
 <h3 data-number="6.5.3" class="anchored" data-anchor-id="test-f"><span class="header-section-number">6.5.3</span> Test <span class="math inline">\(F\)</span></h3>
 <p>Pierwsze pytanie ze wstępu, czy wydatki na reklamę w ogóle wiążą się ze sprzedażą, dotyczy wszystkich cech naraz: <span class="math inline">\(H_0\colon \beta_1 = \dots = \beta_p = 0\)</span>. Nie możemy na nie odpowiedzieć, wykonując <span class="math inline">\(p\)</span> testów <span class="math inline">\(t\)</span>. Każdy z nich na poziomie <span class="math inline">\(5\%\)</span> myli się przy prawdziwej <span class="math inline">\(H_0\)</span> z prawdopodobieństwem <span class="math inline">\(0{,}05\)</span>, więc przy <span class="math inline">\(100\)</span> cechach niemal na pewno któryś odrzuci hipotezę. Symulacja ze <span class="math inline">\(100\)</span> cechami niezależnymi od wyniku pokazuje to wprost:</p>
-<div id="13fdcc68" class="cell" data-execution_count="9">
+<div id="e162c057" class="cell" data-execution_count="9">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">4</span>)</span>
@@ -1066,7 +1066,7 @@ F = \frac{\mathrm{ESS}/p}{\mathrm{RSS}/(n - p - 1)}
 F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS})/q}{\mathrm{RSS}/(n - p - 1)}
 \tag{6.20}\]</span></span> ma przy hipotezie, że ich współczynniki są zerowe, licznik o średniej <span class="math inline">\(\sigma^2\)</span>, bo <span class="math inline">\(\E\,\mathrm{RSS}_0 - \E\,\mathrm{RSS} = \sigma^2 q\)</span>. Przy (Z1)–(Z3) ma rozkład <span class="math inline">\(F\)</span> z <span class="math inline">\(q\)</span> i <span class="math inline">\(n - p - 1\)</span> stopniami swobody <span class="citation" data-cites="seber2003">(<a href="../references.html#ref-seber2003" role="doc-biblioref">Seber i Lee 2003, rozdz. 4</a>)</span>; wyprowadzenie podaje rozszerzenie <a href="#sec-ols-wlasnosci-wnioskowanie" class="quarto-xref"><span>6.10</span></a>. Test wszystkich cech to przypadek <span class="math inline">\(M_0\)</span> z samym wyrazem wolnym, <span class="math inline">\(\mathrm{RSS}_0 = \mathrm{TSS}\)</span> i <span class="math inline">\(q = p\)</span>.</p>
 <p>Dla <span class="math inline">\(q = 1\)</span> test <span class="math inline">\(F\)</span> i test <span class="math inline">\(t\)</span> sprawdzają tę samą hipotezę i są równoważne: <span class="math inline">\(F = t^2\)</span> (<a href="#exr-reklama-czastkowa" class="quarto-xref">Zadanie&nbsp;<span>6.9</span></a>). Sprawdźmy to dla prasy:</p>
-<div id="0e71b39d" class="cell" data-execution_count="10">
+<div id="fc05094c" class="cell" data-execution_count="10">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>model_bez_prasy <span class="op">=</span> sm.OLS(reklama[<span class="st">"sales"</span>], sm.add_constant(reklama[[<span class="st">"TV"</span>, <span class="st">"radio"</span>]])).fit()</span>
@@ -1085,7 +1085,7 @@ F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS})/q}{\mathrm{RSS}/(n - p - 1)}
 \Var\big(Y_0 - \tilde\x_0^\top\widehat{\bbeta}\big)
 = \sigma^2 + \sigma^2\,\tilde\x_0^\top(\X^\top\X)^{-1}\tilde\x_0 .
 \]</span> Jest to rozkład z rozdziału <a href="../1-fundamenty/02-predyktory-optymalne.html" class="quarto-xref"><span>2</span></a> w małej skali: pierwszy składnik to błąd nieredukowalny, drugi – redukowalny, który dla nieobciążonego estymatora składa się z samej wariancji. <strong>Przedział predykcji</strong> ma w miejscu <span class="math inline">\(\mathrm{SE}^2\)</span> sumę obu składników, z <span class="math inline">\(\sigma^2\)</span> zastąpionym przez <span class="math inline">\(\widehat\sigma^2\)</span>. Przy rosnącym <span class="math inline">\(n\)</span> przedział ufności dla średniej kurczy się do punktu, a przedział predykcji nie zejdzie poniżej <span class="math inline">\(\pm 1{,}96\,\sigma\)</span>. Zależy on od rozkładu samego <span class="math inline">\(\varepsilon_0\)</span>, więc przy błędach nienormalnych duże <span class="math inline">\(n\)</span> go nie naprawia.</p>
-<div id="63dc1938" class="cell" data-execution_count="11">
+<div id="b407a9f5" class="cell" data-execution_count="11">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>model_bez_prasy.get_prediction(np.array([[<span class="dv">1</span>, <span class="dv">100</span>, <span class="dv">20</span>]])).summary_frame(alpha<span class="op">=</span><span class="fl">0.05</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1129,7 +1129,7 @@ F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS})/q}{\mathrm{RSS}/(n - p - 1)}
 <h2 data-number="6.6" class="anchored" data-anchor-id="sec-cechy-jakosciowe"><span class="header-section-number">6.6</span> Cechy jakościowe</h2>
 <p>Dotąd wszystkie cechy były liczbami. Zbiór <em>Credit</em> <span class="citation" data-cites="islp">(<a href="../references.html#ref-islp" role="doc-biblioref">James i in. 2023, rozdz. 3.3.1</a>)</span> opisuje <span class="math inline">\(400\)</span> klientów banku. Wynikiem jest średnie saldo zadłużenia na karcie kredytowej (<code>Balance</code>, w dolarach), a wśród cech są zarówno liczby – dochód (<code>Income</code>, w tysiącach dolarów), limit kredytowy (<code>Limit</code>), ocena kredytowa (<code>Rating</code>), wiek (<code>Age</code>) – jak i cechy jakościowe: czy klient ma dom (<code>Own</code>), czy jest studentem (<code>Student</code>) i z jakiego regionu pochodzi (<code>Region</code>: <code>East</code>, <code>South</code> albo <code>West</code>).</p>
 <p>Cechę o dwóch wartościach zastępujemy <strong>zmienną zero-jedynkową</strong> <span class="math inline">\(x_i = 1\)</span>, gdy <span class="math inline">\(i\)</span>-ty klient ma dom, i <span class="math inline">\(x_i = 0\)</span> w przeciwnym razie. Model <span class="math inline">\(y_i = \beta_0 + \beta_1 x_i + \varepsilon_i\)</span> mówi wtedy, że średnie saldo wynosi <span class="math inline">\(\beta_0\)</span> w grupie bez domu i <span class="math inline">\(\beta_0 + \beta_1\)</span> w grupie z domem. Współczynnik <span class="math inline">\(\beta_1\)</span> jest różnicą średnich obu grup, a jego estymatorem OLS – różnica średnich z próby (<a href="#exr-kodowanie-cech" class="quarto-xref">Zadanie&nbsp;<span>6.10</span></a>).</p>
-<div id="25a582a2" class="cell" data-execution_count="12">
+<div id="1d091cad" class="cell" data-execution_count="12">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>kredyt <span class="op">=</span> pd.read_csv(<span class="st">"../dane/Credit.csv"</span>)</span>
@@ -1173,7 +1173,7 @@ F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS})/q}{\mathrm{RSS}/(n - p - 1)}
 <p>Klienci bez domu mają przeciętnie saldo <span class="math inline">\(509{,}80\)</span> dolara, a klienci z domem o <span class="math inline">\(19{,}73\)</span> dolara wyższe. Przy <span class="math inline">\(p \approx 0{,}67\)</span> dane nie świadczą jednak o żadnej różnicy.</p>
 <p>Cecha o <span class="math inline">\(K\)</span> wartościach wymaga <span class="math inline">\(K - 1\)</span> zmiennych zero-jedynkowych. Jedną wartość wybieramy jako <strong>poziom odniesienia</strong>, a dla każdej z pozostałych tworzymy zmienną równą <span class="math inline">\(1\)</span> na tym poziomie i <span class="math inline">\(0\)</span> poza nim. Wyraz wolny jest wtedy średnią na poziomie odniesienia, a współczynnik przy zmiennej poziomu <span class="math inline">\(k\)</span> – różnicą średnich poziomu <span class="math inline">\(k\)</span> i poziomu odniesienia. Gdybyśmy dodali zmienne dla wszystkich <span class="math inline">\(K\)</span> poziomów, ich suma byłaby równa kolumnie jedynek. Kolumny <span class="math inline">\(\X\)</span> byłyby liniowo zależne, a równania normalne miałyby nieskończenie wiele rozwiązań (twierdzenie <a href="#thm-mnk" class="quarto-xref"><span>6.1</span></a>): dowolną stałą można przenieść z wyrazu wolnego do wszystkich zmiennych zero-jedynkowych naraz.</p>
 <p>Wybór poziomu odniesienia, a ogólniej sposób kodowania, zmienia współczynniki, ale nie zmienia dopasowania. Przy każdym poprawnym kodowaniu model może nadać każdemu poziomowi cechy dowolną własną stałą, więc wszystkie kodowania opisują ten sam zbiór funkcji. Metoda najmniejszych kwadratów wybiera z niego tę samą funkcję o najmniejszym <span class="math inline">\(\mathrm{RSS}\)</span>; w modelu z samą cechą jakościową jest to średnia wyniku w każdej grupie. Predykcje, <span class="math inline">\(\mathrm{RSS}\)</span> i <span class="math inline">\(R^2\)</span> są więc takie same, a różnią się tylko współczynniki, którymi tę funkcję zapisujemy (<a href="#exr-kodowanie-cech" class="quarto-xref">Zadanie&nbsp;<span>6.10</span></a>).</p>
-<div id="3dda13c6" class="cell" data-execution_count="13">
+<div id="172b51dd" class="cell" data-execution_count="13">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>regiony <span class="op">=</span> pd.get_dummies(kredyt[<span class="st">"Region"</span>], drop_first<span class="op">=</span><span class="va">True</span>, dtype<span class="op">=</span><span class="bu">float</span>)  <span class="co"># odniesienie: East</span></span>
@@ -1200,7 +1200,7 @@ F = 0.043,  p = 0.957</code></pre>
 Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_1 X_2 + \varepsilon
 = \beta_0 + (\beta_1 + \beta_3 X_2)\, X_1 + \beta_2 X_2 + \varepsilon .
 \tag{6.21}\]</span></span> Nachylenie względem <span class="math inline">\(X_1\)</span> wynosi teraz <span class="math inline">\(\beta_1 + \beta_3 X_2\)</span> i zmienia się z <span class="math inline">\(X_2\)</span>. Model pozostaje liniowy w parametrach, więc cała teoria z poprzednich sekcji stosuje się bez zmian; iloczyn <span class="math inline">\(X_1 X_2\)</span> jest jeszcze jedną kolumną <span class="math inline">\(\X\)</span>.</p>
-<div id="3b93ddcb" class="cell" data-execution_count="14">
+<div id="0fb3e329" class="cell" data-execution_count="14">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>reklama_int <span class="op">=</span> reklama.assign(TV_radio<span class="op">=</span>reklama[<span class="st">"TV"</span>] <span class="op">*</span> reklama[<span class="st">"radio"</span>])</span>
@@ -1388,12 +1388,12 @@ Rysunek&nbsp;6.8: Reszty regresji prostej <span class="math inline">\(y_i = 1 + 
 <p>Estymator <span class="math inline">\(\widehat{\bbeta}\)</span> pozostaje nieobciążony, bo nieobciążoność wymaga tylko (Z1). Wzór <span class="math inline">\(\sigma^2(\X^\top\X)^{-1}\)</span> na jego macierz kowariancji wymaga jednak (Z2). Dodatnio skorelowane obserwacje częściowo powtarzają tę samą informację, więc klasyczne błędy standardowe, liczone jak dla obserwacji niezależnych, są za małe, przedziały ufności za wąskie, a <span class="math inline">\(p\)</span>-wartości za małe. Skalę pokazuje rachunek dla średniej z próby (<a href="#exr-skorelowane-bledy" class="quarto-xref">Zadanie&nbsp;<span>6.17</span></a>): gdy korelacja sąsiednich błędów wynosi <span class="math inline">\(\rho = 0{,}8\)</span>, jak na rysunku <a href="#fig-reszty-czas" class="quarto-xref"><span>6.8</span></a>, sto obserwacji niesie tyle informacji co około jedenaście niezależnych, a klasyczny błąd standardowy jest około trzy razy za mały. Dla nachylenia prostej symulacja w rozszerzeniu <a href="#sec-rachunek-diagnostyki" class="quarto-xref"><span>6.11</span></a> daje ten sam czynnik.</p>
 <p>Zależność można opisać w modelu (szeregi czasowe, efekty grup) albo zostać przy OLS i użyć błędów standardowych dopuszczających korelację w czasie lub w obrębie grupy, w <code>statsmodels</code> przez <code>cov_type="HAC"</code> lub <code>cov_type="cluster"</code> w metodzie <code>fit</code>.</p>
 </section>
-<section id="heteroskedastyczność" class="level3" data-number="6.8.3">
-<h3 data-number="6.8.3" class="anchored" data-anchor-id="heteroskedastyczność"><span class="header-section-number">6.8.3</span> Heteroskedastyczność</h3>
+<section id="sec-heteroskedastycznosc" class="level3" data-number="6.8.3">
+<h3 data-number="6.8.3" class="anchored" data-anchor-id="sec-heteroskedastycznosc"><span class="header-section-number">6.8.3</span> Heteroskedastyczność</h3>
 <p>Założenie (Z2) wymaga też jednakowej wariancji błędów (<strong>homoskedastyczności</strong>). Jej brak, widoczny jako lejek na wykresie reszt, nazywamy <strong>heteroskedastycznością</strong>. W danych <em>Advertising</em> wariancja rośnie z budżetem telewizyjnym (rysunek <a href="#fig-reklama-tv" class="quarto-xref"><span>6.2</span></a>), a w danych <em>Auto</em> – z predykcją (rysunek <a href="#fig-auto-reszty" class="quarto-xref"><span>6.7</span></a>). Skutki są takie jak przy skorelowanych błędach: <span class="math inline">\(\widehat{\bbeta}\)</span> pozostaje nieobciążony, klasyczne błędy standardowe są niepoprawne, a OLS przestaje być najlepszym liniowym estymatorem nieobciążonym.</p>
 <p>Najprościej zostać przy OLS i zmienić błędy standardowe. <strong>Odporne błędy standardowe</strong> (ang. <em>heteroskedasticity-consistent</em>, HC) <span class="citation" data-cites="white1980">(<a href="../references.html#ref-white1980" role="doc-biblioref">White 1980</a>)</span> zastępują wspólne <span class="math inline">\(\widehat\sigma^2\)</span> kwadratami reszt poszczególnych obserwacji. Pojedyncze <span class="math inline">\(e_i^2\)</span> źle szacuje wariancję <span class="math inline">\(i\)</span>-tego błędu, ale wariancja <span class="math inline">\(\widehat\beta_j\)</span> zależy od sumy <span class="math inline">\(n\)</span> takich składników, w której ich przypadkowe odchylenia się uśredniają. Wariant HC3 <span class="citation" data-cites="mackinnon1985">(<a href="../references.html#ref-mackinnon1985" role="doc-biblioref">MacKinnon i White 1985</a>)</span>, lepszy w małych próbach, powiększa kwadraty reszt obserwacji o dużej dźwigni, bo ich reszty mają najmniejszą wariancję. W <code>statsmodels</code> wystarczy wywołać <code>fit(cov_type="HC3")</code>; wzory podaje rozszerzenie <a href="#sec-rachunek-diagnostyki" class="quarto-xref"><span>6.11</span></a>.</p>
 <p>Sprawdźmy oba rodzaje przedziałów na symulacji. Niech cecha ma rozkład jednostajny na <span class="math inline">\([-5, 5]\)</span>, <span class="math inline">\(y_i = 1 + 0{,}5\,x_i + \varepsilon_i\)</span>, a odchylenie standardowe błędu wynosi <span class="math inline">\(0{,}2\,x_i^2\)</span>, czyli rośnie ku krańcom przedziału.</p>
-<div id="c39c5fe9" class="cell" data-execution_count="19">
+<div id="8071f2b4" class="cell" data-execution_count="19">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">5</span>)</span>
@@ -1419,7 +1419,7 @@ n = 1000:  pokrycie klasyczne 0.807,  HC3 0.952</code></pre>
 </div>
 <p>Klasyczny przedział pokrywa nachylenie w około <span class="math inline">\(80\%\)</span> prób i nie zbliża się do <span class="math inline">\(95\%\)</span> przy rosnącym <span class="math inline">\(n\)</span>, bo klasyczny wzór szacuje inną wielkość niż rzeczywista wariancja nachylenia. Przedział z błędem HC3 trzyma poziom bliski <span class="math inline">\(95\%\)</span>. Różnica jest tu duża, bo wariancja błędu jest największa w punktach skrajnych, które najmocniej wyznaczają nachylenie.</p>
 <p>Porównajmy oba rodzaje błędów standardowych w modelu z telewizją i radiem dla danych <em>Advertising</em>.</p>
-<div id="49faa92a" class="cell" data-execution_count="20">
+<div id="4d74aa2a" class="cell" data-execution_count="20">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>model_hc3 <span class="op">=</span> sm.OLS(reklama[<span class="st">"sales"</span>], sm.add_constant(reklama[[<span class="st">"TV"</span>, <span class="st">"radio"</span>]])).fit(cov_type<span class="op">=</span><span class="st">"HC3"</span>)</span>
@@ -1539,7 +1539,7 @@ D_i = \frac{r_i^2}{p+1}\cdot\frac{h_{ii}}{1 - h_{ii}}
 <section id="współliniowość" class="level3" data-number="6.8.5">
 <h3 data-number="6.8.5" class="anchored" data-anchor-id="współliniowość"><span class="header-section-number">6.8.5</span> Współliniowość</h3>
 <p>Silną zależność liniową między cechami nazywamy <strong>współliniowością</strong>. W danych <em>Credit</em> limit kredytowy i ocena kredytowa mają korelację <span class="math inline">\(0{,}997\)</span>: ocena jest w praktyce liniową funkcją limitu. Porównajmy dwa modele salda: z limitem i wiekiem oraz z limitem i oceną.</p>
-<div id="0d96fa7b" class="cell" data-execution_count="22">
+<div id="c65ef0df" class="cell" data-execution_count="22">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>tabele <span class="op">=</span> {}</span>
@@ -1650,7 +1650,7 @@ Rysunek&nbsp;6.10: Poziomice <span class="math inline">\(\mathrm{RSS}\)</span> j
 <p>Skalę problemu mierzy <strong>czynnik inflacji wariancji</strong> (ang. <em>variance inflation factor</em>) <span class="math display">\[
 \mathrm{VIF}_j = \frac{1}{1 - R_j^2},
 \]</span> gdzie <span class="math inline">\(R_j^2\)</span> jest współczynnikiem determinacji regresji cechy <span class="math inline">\(j\)</span> względem pozostałych cech. Do oszacowania <span class="math inline">\(\beta_j\)</span> służy tylko ta część cechy <span class="math inline">\(j\)</span>, której pozostałe cechy nie przewidują liniowo (<a href="#exr-reklama-czastkowa" class="quarto-xref">Zadanie&nbsp;<span>6.9</span></a>), a jej zmienność stanowi ułamek <span class="math inline">\(1 - R_j^2\)</span> zmienności całej cechy. Dlatego wariancja <span class="math inline">\(\widehat\beta_j\)</span> jest <span class="math inline">\(\mathrm{VIF}_j\)</span> razy większa niż wtedy, gdy cecha <span class="math inline">\(j\)</span> jest w próbie nieskorelowana z pozostałymi, a błąd standardowy – <span class="math inline">\(\sqrt{\mathrm{VIF}_j}\)</span> razy (rachunek w rozszerzeniu <a href="#sec-rachunek-diagnostyki" class="quarto-xref"><span>6.11</span></a>). VIF wykrywa też współliniowość kilku cech niewidoczną w korelacjach par (<a href="#exr-vif" class="quarto-xref">Zadanie&nbsp;<span>6.16</span></a>), bo <span class="math inline">\(R_j^2\)</span> mierzy zależność od wszystkich pozostałych cech naraz.</p>
-<div id="3f6d9842" class="cell" data-execution_count="24">
+<div id="0d0df796" class="cell" data-execution_count="24">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.stats.outliers_influence <span class="im">import</span> variance_inflation_factor</span>
@@ -1715,7 +1715,7 @@ Name: VIF, dtype: float64</code></pre>
 <p>Utworzenie macierzy <span class="math inline">\(\X^\top\X\)</span> podnosi do kwadratu jej wskaźnik uwarunkowania, czyli czynnik, o jaki błędy zaokrągleń mogą się wzmocnić przy rozwiązywaniu układu równań. Biblioteki rozkładają więc <span class="math inline">\(\X\)</span>, a nie <span class="math inline">\(\X^\top\X\)</span>. W rozkładzie QR, <span class="math inline">\(\X = \mathbf{Q}\mathbf{R}\)</span> z ortonormalnymi kolumnami <span class="math inline">\(\mathbf Q\)</span> i górnotrójkątną macierzą <span class="math inline">\(\mathbf R\)</span>, mamy <span class="math inline">\(\X^\top\X = \mathbf R^\top\mathbf R\)</span> i <span class="math inline">\(\X^\top\y =
 \mathbf R^\top\mathbf Q^\top\y\)</span>, więc równania normalne sprowadzają się do układu trójkątnego <span class="math inline">\(\mathbf R\bbeta = \mathbf Q^\top\y\)</span>. Funkcja <code>np.linalg.lstsq</code> korzysta z rozkładu według wartości osobliwych (SVD).</p>
 <p>Dla wielomianu stopnia <span class="math inline">\(10\)</span> na <span class="math inline">\(50\)</span> punktach z przedziału <span class="math inline">\([0, 1]\)</span> różnica jest duża:</p>
-<div id="6ad406ae" class="cell" data-execution_count="25">
+<div id="d5b1ebf0" class="cell" data-execution_count="25">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">50</span>)</span>
@@ -1884,7 +1884,7 @@ D_i = \frac{\|\X(\widehat{\bbeta} - \widehat{\bbeta}^{(-i)})\|^2}
 = (\X^\top\X)^{-1}\X^\top\boldsymbol\Sigma\X(\X^\top\X)^{-1} .
 \tag{6.28}\]</span></span> Wzór nazywa się <strong>kanapkowym</strong>: macierz <span class="math inline">\(\X^\top\boldsymbol\Sigma\X\)</span> leży w nim między dwoma czynnikami <span class="math inline">\((\X^\top\X)^{-1}\)</span>. Tylko przy <span class="math inline">\(\boldsymbol\Sigma = \sigma^2\mathbf I\)</span> upraszcza się do <span class="math inline">\(\sigma^2(\X^\top\X)^{-1}\)</span>, więc w ogólności klasyczne błędy standardowe szacują niewłaściwą wielkość.</p>
 <p>Sprawdźmy skalę błędu na układzie z rysunku <a href="#fig-reszty-czas" class="quarto-xref"><span>6.8</span></a>: <span class="math inline">\(n = 100\)</span> pomiarów w chwilach <span class="math inline">\(t_i = i/n\)</span>, prosta <span class="math inline">\(y_i = 1 + 2t_i + \varepsilon_i\)</span> i błędy autoregresyjne <span class="math inline">\(\varepsilon_i = 0{,}8\,\varepsilon_{i-1} + z_i\)</span>, gdzie <span class="math inline">\(z_i\)</span> są niezależne i standardowe normalne. Dla takich błędów <span class="math inline">\(\Cov(\varepsilon_s, \varepsilon_t)\)</span> jest proporcjonalna do <span class="math inline">\(0{,}8^{|s - t|}\)</span>, więc <span class="math inline">\(\boldsymbol\Sigma\)</span> nie jest diagonalna.</p>
-<div id="a8a3f702" class="cell" data-execution_count="26">
+<div id="df35f70b" class="cell" data-execution_count="26">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">6</span>)</span>

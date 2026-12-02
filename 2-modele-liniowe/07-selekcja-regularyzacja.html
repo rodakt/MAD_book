@@ -361,7 +361,7 @@ window.Quarto = {
     <h2 id="toc-title">Spis treści</h2>
    
   <ul>
-  <li><a href="#sec-mniej-predyktorow" id="toc-sec-mniej-predyktorow" class="nav-link active" data-scroll-target="#sec-mniej-predyktorow"><span class="header-section-number">7.1</span> Dlaczego model z mniejszą liczbą predyktorów może lepiej przewidywać</a></li>
+  <li><a href="#sec-mniej-predyktorow" id="toc-sec-mniej-predyktorow" class="nav-link active" data-scroll-target="#sec-mniej-predyktorow"><span class="header-section-number">7.1</span> Dlaczego mniej predyktorów bywa lepiej</a></li>
   <li><a href="#sec-selekcja-podzbiorow" id="toc-sec-selekcja-podzbiorow" class="nav-link" data-scroll-target="#sec-selekcja-podzbiorow"><span class="header-section-number">7.2</span> Selekcja podzbioru predyktorów</a>
   <ul class="collapse">
   <li><a href="#przegląd-zupełny" id="toc-przegląd-zupełny" class="nav-link" data-scroll-target="#przegląd-zupełny"><span class="header-section-number">7.2.1</span> Przegląd zupełny</a></li>
@@ -458,11 +458,11 @@ window.Quarto = {
 <p>To dwa sposoby zmniejszenia swobody modelu. <strong>Selekcja predyktorów</strong> wybiera podzbiór cech, a pozostałym przypisuje współczynniki równe zero. <strong>Regularyzacja</strong> ogranicza dopasowanie przez karę za wielkość współczynników. W obu przypadkach możemy pogorszyć dopasowanie do próby, a poprawić przewidywanie nowych wyników. Mechanizm znamy z rozdziału <a href="../1-fundamenty/04-bias-wariancja.html" class="quarto-xref"><span>4</span></a>: godzimy się na obciążenie, jeśli zmniejszenie wariancji daje większą korzyść.</p>
 <p>W tym rozdziale najpierw nauczymy się wybierać podzbiory cech, potem przejdziemy do płynnego ściągania współczynników w regresji grzbietowej i LASSO. Na końcu porównamy całe procedury na danych <em>Credit</em>. Prostszy opis i dobra predykcja są dwoma celami: zbiór cech wygodny w interpretacji może dawać inne przewidywania niż model wybrany wyłącznie według błędu.</p>
 <section id="sec-mniej-predyktorow" class="level2" data-number="7.1">
-<h2 data-number="7.1" class="anchored" data-anchor-id="sec-mniej-predyktorow"><span class="header-section-number">7.1</span> Dlaczego model z mniejszą liczbą predyktorów może lepiej przewidywać</h2>
+<h2 data-number="7.1" class="anchored" data-anchor-id="sec-mniej-predyktorow"><span class="header-section-number">7.1</span> Dlaczego mniej predyktorów bywa lepiej</h2>
 <p>Rozważmy dodanie jednej cechy do regresji liniowej. Każda funkcja ze starego modelu nadal jest dostępna: wystarczy nadać nowemu współczynnikowi wartość zero. Dlatego najmniejsza osiągalna suma kwadratów reszt <span class="math inline">\(\mathrm{RSS}\)</span> nie rośnie. W konsekwencji zwykłe <span class="math inline">\(R^2\)</span> nie maleje. To własność dopasowania do tych samych danych, na których szukaliśmy współczynników (sekcja <a href="06-regresja-liniowa.html#sec-jakosc-dopasowania" class="quarto-xref"><span>6.4</span></a>).</p>
 <p>Nowa cecha wymaga jednak oszacowania kolejnego współczynnika. Jeśli niesie mało dodatkowej informacji o wyniku, jej dopasowanie może przede wszystkim odtwarzać szum. W kolejnej próbie uzyskamy inny współczynnik i inne predykcje. Dodawanie cech może więc zmniejszać błąd uczący i jednocześnie zwiększać błąd na nowych obserwacjach.</p>
 <p>Pokazuje to kontrolowany eksperyment na rysunku <a href="#fig-selekcja-szum" class="quarto-xref"><span>7.1</span></a>. Losujemy <span class="math inline">\(n=60\)</span> obserwacji i <span class="math inline">\(p=30\)</span> cech. Wynik zależy tylko od pierwszej: <span class="math inline">\(Y=3X_1+\varepsilon\)</span>, gdzie <span class="math inline">\(\varepsilon\sim\Nrozk(0,2^2)\)</span>. Pierwsza i druga cecha są silnie skorelowane; pozostałe są niezależnym szumem. Porównujemy OLS z wszystkimi cechami, OLS z pierwszą cechą oraz ridge z ustaloną z góry karą. Model z jedną cechą zna tutaj właściwy podzbiór dzięki konstrukcji eksperymentu; w zastosowaniu musielibyśmy go dopiero wybrać.</p>
-<div id="cell-fig-selekcja-szum" class="cell" data-execution_count="2">
+<div id="cell-fig-selekcja-szum" class="cell" data-execution_count="1">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
@@ -522,7 +522,7 @@ Rysunek&nbsp;7.1: Cechy szumowe i ściąganie: średni błąd uczący oraz błą
 </div>
 <p>Pełny model osiąga najmniejszy błąd uczący, lecz płaci za szacowanie wielu zbędnych współczynników. Ridge częściowo ogranicza ten koszt, a model z właściwą cechą unika go prawie w całości. Gdy wiele cech niesie informację, ich usuwanie może kosztować więcej, niż oszczędza na wariancji.</p>
 <p>Współliniowość dodatkowo utrudnia rozdzielenie efektów cech. Duże zmiany ich współczynników nie muszą jednak oznaczać równie dużych zmian predykcji w obszarze danych: wzrost jednego współczynnika może być równoważony spadkiem drugiego.</p>
-<p>Przy wielu kolumnach pojawia się także problem jednoznaczności OLS. Jeśli macierz projektu z wyrazem wolnym ma więcej kolumn niż wierszy, nie ma pełnego rzędu kolumnowego. Współczynniki nie są wtedy wyznaczone jednoznacznie. Zerowy RSS wymaga dodatkowo, aby <span class="math inline">\(\y\)</span> należał do przestrzeni kolumn tej macierzy. Pełny rząd wierszowy zapewnia to dla każdego <span class="math inline">\(\y\)</span>, ale sama duża liczba cech nie wystarcza: wielokrotne kopie tej samej kolumny nie pozwalają odtworzyć dowolnych wyników.</p>
+<p>Przy wielu kolumnach pojawia się także problem jednoznaczności MNK. Jeśli macierz projektu z wyrazem wolnym ma więcej kolumn niż wierszy, nie ma pełnego rzędu kolumnowego. Współczynniki nie są wtedy wyznaczone jednoznacznie. Zerowy RSS wymaga dodatkowo, aby <span class="math inline">\(\y\)</span> należał do przestrzeni kolumn tej macierzy. Pełny rząd wierszowy zapewnia to dla każdego <span class="math inline">\(\y\)</span>, ale sama duża liczba cech nie wystarcza: wielokrotne kopie tej samej kolumny nie pozwalają odtworzyć dowolnych wyników.</p>
 </section>
 <section id="sec-selekcja-podzbiorow" class="level2" data-number="7.2">
 <h2 data-number="7.2" class="anchored" data-anchor-id="sec-selekcja-podzbiorow"><span class="header-section-number">7.2</span> Selekcja podzbioru predyktorów</h2>
@@ -530,7 +530,7 @@ Rysunek&nbsp;7.1: Cechy szumowe i ściąganie: średni błąd uczący oraz błą
 <h3 data-number="7.2.1" class="anchored" data-anchor-id="przegląd-zupełny"><span class="header-section-number">7.2.1</span> Przegląd zupełny</h3>
 <p>Zacznijmy od trzech cech <em>Credit</em>: <code>Income</code>, <code>Limit</code>, <code>Rating</code>. Przewidujemy <code>Balance</code>, czyli saldo zadłużenia w dolarach. Dla każdej cechy decydujemy, czy ją włączyć, zatem mamy <span class="math inline">\(2^3=8\)</span> podzbiorów. <strong>Model pusty</strong> ma wyraz wolny i przewiduje średnią wyników uczących. W tabeli <a href="#tbl-credit-podzbiory" class="quarto-xref"><span>7.1</span></a> dopasowujemy wszystkie modele.</p>
 <p>Aby później niezależnie ocenić wybraną procedurę, już teraz odkładamy <span class="math inline">\(100\)</span> z <span class="math inline">\(400\)</span> obserwacji jako test. Wszystkie dalsze ilustracje ścieżek i kryteriów na <em>Credit</em> wykorzystują wyłącznie pozostałe <span class="math inline">\(300\)</span>.</p>
-<div class="cell" data-execution_count="3">
+<div class="cell" data-execution_count="2">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>credit <span class="op">=</span> pd.read_csv(<span class="st">"../dane/Credit.csv"</span>)</span>
@@ -553,7 +553,7 @@ Rysunek&nbsp;7.1: Cechy szumowe i ściąganie: średni błąd uczący oraz błą
 <span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>display(podzbiory.assign(<span class="op">**</span>{<span class="st">"RSS / 1000"</span>: podzbiory[<span class="st">"RSS"</span>] <span class="op">/</span> <span class="dv">1000</span>})</span>
 <span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        [[<span class="st">"cechy"</span>, <span class="st">"d"</span>, <span class="st">"RSS / 1000"</span>]].<span class="bu">round</span>(<span class="dv">2</span>))</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div id="tbl-credit-podzbiory" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="3">
+<div id="tbl-credit-podzbiory" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="2">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-credit-podzbiory-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.1: Wszystkie podzbiory trzech cech Credit, dopasowane na 300 obserwacjach uczących. Liczba d obejmuje wyraz wolny. RSS podano w tysiącach dolarów kwadratowych.
@@ -631,75 +631,12 @@ Tabela&nbsp;7.1: Wszystkie podzbiory trzech cech Credit, dopasowane na 300 obser
 </div>
 </div>
 <p><strong>Przegląd zupełny</strong> (ang. <em>best subset selection</em>) rozdziela dwa pytania. Najpierw, dla każdej liczby <span class="math inline">\(k\)</span> cech, wybieramy podzbiór o najmniejszym RSS. Potem spośród otrzymanych <span class="math inline">\(p+1\)</span> kandydatów wybieramy wielkość modelu według kryterium uwzględniającego jego złożoność lub według walidacji. Sam RSS wybrałby pełny model.</p>
-<div class="callout callout-style-simple callout-note no-icon callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon no-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Adnotacja</span>Algorytm: przegląd zupełny
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<ol type="1">
-<li>Niech <span class="math inline">\(\mathcal M_0\)</span> oznacza model pusty.</li>
-<li>Dla <span class="math inline">\(k=1,\ldots,p\)</span>:
-<ol type="a">
-<li>dopasuj metodą OLS wszystkie <span class="math inline">\(\binom pk\)</span> modele z dokładnie <span class="math inline">\(k\)</span> cechami;</li>
-<li>jako <span class="math inline">\(\mathcal M_k\)</span> przyjmij ten z nich, który ma najmniejszy RSS.</li>
-</ol></li>
-<li>Spośród <span class="math inline">\(\mathcal M_0,\ldots,\mathcal M_p\)</span> wybierz jeden model według kryterium z sekcji <a href="#sec-kryteria-selekcji" class="quarto-xref"><span>7.3</span></a> lub według walidacji krzyżowej.</li>
-</ol>
-</div>
-</div>
 <p>W każdym rozmiarze <span class="math inline">\(k\)</span> mamy <span class="math inline">\(\binom pk\)</span> podzbiorów, a łącznie <span class="math inline">\(2^p\)</span>. Dla <span class="math inline">\(p=20\)</span> to ponad milion modeli; dla <span class="math inline">\(p=40\)</span> – ponad bilion. Przegląd znajduje najlepszy podzbiór według kryterium na przeszukanej liście. Nie zapewnia najmniejszego nieznanego ryzyka ani odkrycia właściwych zmiennych w populacji.</p>
 </section>
 <section id="metoda-schodów-w-przód-i-wstecz" class="level3" data-number="7.2.2">
 <h3 data-number="7.2.2" class="anchored" data-anchor-id="metoda-schodów-w-przód-i-wstecz"><span class="header-section-number">7.2.2</span> Metoda schodów w przód i wstecz</h3>
 <p>Przy większej liczbie cech można zbudować krótszą listę kandydatów. <strong>Selekcja w przód</strong> (ang. <em>forward stepwise selection</em>) zaczyna od modelu pustego. W pierwszym kroku dodaje cechę dającą najmniejszy RSS. W kolejnym wybiera najlepsze rozszerzenie tego właśnie modelu o jedną cechę. Cech już wybranych nie usuwa. Buduje w ten sposób zagnieżdżoną ścieżkę modeli o <span class="math inline">\(0,1,\ldots,p\)</span> cechach.</p>
-<div class="callout callout-style-simple callout-note no-icon callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon no-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Adnotacja</span>Algorytm: selekcja w przód
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<ol type="1">
-<li>Niech <span class="math inline">\(\mathcal M_0\)</span> oznacza model pusty.</li>
-<li>Dla <span class="math inline">\(k=0,\ldots,p-1\)</span>:
-<ol type="a">
-<li>dopasuj metodą OLS wszystkie <span class="math inline">\(p-k\)</span> modele powstałe przez dodanie do <span class="math inline">\(\mathcal M_k\)</span> jednej cechy, której w nim nie ma;</li>
-<li>jako <span class="math inline">\(\mathcal M_{k+1}\)</span> przyjmij ten z nich, który ma najmniejszy RSS.</li>
-</ol></li>
-<li>Spośród <span class="math inline">\(\mathcal M_0,\ldots,\mathcal M_p\)</span> wybierz jeden model według kryterium z sekcji <a href="#sec-kryteria-selekcji" class="quarto-xref"><span>7.3</span></a> lub według walidacji krzyżowej.</li>
-</ol>
-</div>
-</div>
 <p><strong>Selekcja wstecz</strong> (ang. <em>backward stepwise selection</em>) zaczyna od pełnego modelu. Usuwa cechę, której usunięcie najmniej zwiększa RSS, i powtarza ten krok aż do modelu pustego. W klasycznej wersji wymagamy pełnego rzędu kolumnowego dopasowywanych modeli, więc start z pełnego modelu jest problematyczny, gdy cech jest zbyt wiele względem <span class="math inline">\(n\)</span>.</p>
-<div class="callout callout-style-simple callout-note no-icon callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon no-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Adnotacja</span>Algorytm: selekcja wstecz
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<ol type="1">
-<li>Niech <span class="math inline">\(\mathcal M_p\)</span> oznacza pełny model ze wszystkimi <span class="math inline">\(p\)</span> cechami.</li>
-<li>Dla <span class="math inline">\(k=p,p-1,\ldots,1\)</span>:
-<ol type="a">
-<li>dopasuj metodą OLS wszystkie <span class="math inline">\(k\)</span> modele powstałe przez usunięcie z <span class="math inline">\(\mathcal M_k\)</span> jednej cechy;</li>
-<li>jako <span class="math inline">\(\mathcal M_{k-1}\)</span> przyjmij ten z nich, który ma najmniejszy RSS.</li>
-</ol></li>
-<li>Spośród <span class="math inline">\(\mathcal M_0,\ldots,\mathcal M_p\)</span> wybierz jeden model według kryterium z sekcji <a href="#sec-kryteria-selekcji" class="quarto-xref"><span>7.3</span></a> lub według walidacji krzyżowej.</li>
-</ol>
-</div>
-</div>
 <p>W przód sprawdzamy najwyżej <span class="math inline">\(p+(p-1)+\cdots+1=p(p+1)/2\)</span> rozszerzeń. Oszczędność ma cenę: najlepsza para cech nie musi zawierać cechy, która osobno była najlepsza. Pierwszy krok może więc zamknąć drogę do najlepszego podzbioru danej wielkości. Podobnie jest wstecz. Krok wyboru przećwiczymy w <a href="#exr-selekcja-schody" class="quarto-xref">Zadanie&nbsp;<span>7.2</span></a>.</p>
 <p>Liczba cech na ścieżce jest ustawieniem procedury. Gdy wybieramy ją przez CV, <strong>całą ścieżkę budujemy ponownie w części uczącej każdego podziału</strong>. Wybranie podzbiorów na całej próbie, a dopiero potem ocenianie tych ustalonych podzbiorów przez CV ujawnia procedurze wyniki z przyszłych części walidacyjnych (sekcja <a href="../1-fundamenty/05-ocena-modeli.html#sec-wyciek" class="quarto-xref"><span>5.5</span></a>).</p>
 <div class="callout callout-style-default callout-note callout-titled">
@@ -743,14 +680,14 @@ C_p=\frac{\mathrm{RSS}}{\widehat\sigma^2}-n+2d.
 <h3 data-number="7.3.3" class="anchored" data-anchor-id="aic-i-bic"><span class="header-section-number">7.3.3</span> AIC i BIC</h3>
 <p>Kryterium informacyjne Akaikego, <strong>AIC</strong> <span class="citation" data-cites="akaike1974">(<a href="../references.html#ref-akaike1974" role="doc-biblioref">Akaike 1974</a>)</span>, opiera się na maksimum logarytmu wiarygodności <span class="math inline">\(\ell(\widehat\theta)\)</span>: <span class="math display">\[
 \mathrm{AIC}=-2\ell(\widehat\theta)+2q,
-\]</span> gdzie <span class="math inline">\(q\)</span> jest liczbą wszystkich szacowanych parametrów modelu probabilistycznego. Logarytm wiarygodności mierzy, jak dobrze model przypisuje prawdopodobieństwo obserwowanym danym. W regresji liniowej szacujemy <span class="math inline">\(d\)</span> współczynników regresji, wliczając wyraz wolny. Jeśli błędy są niezależne i mają rozkład normalny o wspólnej, nieznanej wariancji <span class="math inline">\(\sigma^2\)</span>, szacujemy także tę wariancję. Łączna liczba szacowanych parametrów wynosi więc <span class="math inline">\(q=d+1\)</span>. Po oszacowaniu wariancji przez RSS/<span class="math inline">\(n\)</span> i pominięciu składników wspólnych wszystkim porównywanym modelom otrzymujemy <span id="eq-aic-selekcja"><span class="math display">\[
+\]</span> gdzie <span class="math inline">\(q\)</span> jest liczbą wszystkich szacowanych parametrów modelu probabilistycznego. Logarytm wiarygodności mierzy, jak dobrze model przypisuje prawdopodobieństwo obserwowanym danym. Dla regresji z niezależnymi normalnymi błędami i nieznaną wspólną wariancją mamy <span class="math inline">\(q=d+1\)</span>: <span class="math inline">\(d\)</span> współczynników i wariancję. Po oszacowaniu wariancji przez RSS/<span class="math inline">\(n\)</span> i pominięciu składników wspólnych wszystkim porównywanym modelom otrzymujemy <span id="eq-aic-selekcja"><span class="math display">\[
 \mathrm{AIC}_{\mathrm{por}}=n\log(\mathrm{RSS}/n)+2d.
 \tag{7.3}\]</span></span> Możemy używać tej postaci do wyboru: minimum jest takie samo. To nie jest wersja dla znanej wariancji; przy znanej <span class="math inline">\(\sigma^2\)</span> składnik dopasowania jest proporcjonalny do <span class="math inline">\(\mathrm{RSS}/\sigma^2\)</span>.</p>
 <p>Kryterium Schwarza, <strong>BIC</strong> <span class="citation" data-cites="schwarz1978">(<a href="../references.html#ref-schwarz1978" role="doc-biblioref">Schwarz 1978</a>)</span>, zastępuje karę <span class="math inline">\(2q\)</span> karą <span class="math inline">\(q\log n\)</span>. W tej samej rodzinie normalnych modeli liniowych porównujemy <span id="eq-bic-selekcja"><span class="math display">\[
 \mathrm{BIC}_{\mathrm{por}}=n\log(\mathrm{RSS}/n)+d\log n.
 \tag{7.4}\]</span></span> Oba kryteria <strong>minimalizujemy</strong>. Dla <span class="math inline">\(n\geq8\)</span> kara za parametr w BIC jest większa niż w AIC. AIC służy przybliżaniu jakości modelu jako opisu nowych wyników przez logarytm wiarygodności; BIC wywodzi się z porównania probabilistycznych modeli przy innych założeniach. Różne kary i cele mogą dawać różne wybory. Żadne z tych kryteriów nie zapewnia w każdej próbie najmniejszego błędu kwadratowego predykcji.</p>
 <p>Na <em>Credit</em> możemy policzyć wszystkie kryteria dla tych samych ośmiu podzbiorów. Wariancję do <span class="math inline">\(C_p\)</span> szacujemy tu z modelu trzech cech; jest to założenie ilustracji, które może być nietrafne: nie uwzględniamy jeszcze choćby statusu studenta.</p>
-<div class="cell" data-execution_count="4">
+<div class="cell" data-execution_count="3">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="bu">len</span>(ucz)</span>
@@ -764,7 +701,7 @@ C_p=\frac{\mathrm{RSS}}{\widehat\sigma^2}-n+2d.
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>kryteria[<span class="st">"BIC"</span>] <span class="op">=</span> n <span class="op">*</span> np.log(rss <span class="op">/</span> n) <span class="op">+</span> d <span class="op">*</span> np.log(n)</span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>display(kryteria[[<span class="st">"cechy"</span>, <span class="st">"skorygowany R²"</span>, <span class="st">"Cp"</span>, <span class="st">"AIC"</span>, <span class="st">"BIC"</span>]].<span class="bu">round</span>(<span class="dv">3</span>))</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div id="tbl-credit-kryteria" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="4">
+<div id="tbl-credit-kryteria" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="3">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-credit-kryteria-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.2: Kryteria dla podzbiorów trzech cech. AIC i BIC pomijają wspólne stałe. Do Cp użyto wariancji resztowej modelu trzech cech.
@@ -870,12 +807,12 @@ Tabela&nbsp;7.2: Kryteria dla podzbiorów trzech cech. AIC i BIC pomijają wspó
 <section id="sec-ridge" class="level2" data-number="7.4">
 <h2 data-number="7.4" class="anchored" data-anchor-id="sec-ridge"><span class="header-section-number">7.4</span> Regresja grzbietowa</h2>
 <p>Selekcja podejmuje decyzję: współczynnik może być dopasowany swobodnie albo musi być zerem. <strong>Regresja grzbietowa</strong> (ang. <em>ridge regression</em>) <span class="citation" data-cites="hoerl1970">(<a href="../references.html#ref-hoerl1970" role="doc-biblioref">Hoerl i Kennard 1970</a>)</span> pozwala go stopniowo zmniejszać. Do RSS dodajemy karę kwadratową: <span id="eq-ridge-cel"><span class="math display">\[
-(\widehat\beta_{0,\lambda},\widehat{\bbeta}_\lambda)
+(\widehat\beta_{0,\lambda},\widehat\bbeta_\lambda)
 \in\argmin_{\beta_0,\bbeta}
 \left\{\sum_{i=1}^n(y_i-\beta_0-\x_i^\top\bbeta)^2
 +\lambda\sum_{j=1}^p\beta_j^2\right\},\qquad\lambda\geq0.
 \tag{7.5}\]</span></span></p>
-<p>Kara zniechęca do dużych współczynników. Dla <span class="math inline">\(\lambda=0\)</span> jest to zadanie OLS; zwiększając <span class="math inline">\(\lambda\)</span>, mocniej ograniczamy dopasowanie. <strong>Wyrazu wolnego nie karzemy</strong>: poziom wyniku zależy od umownego początku skali i nie chcemy ściągać go do zera.</p>
+<p>Kara zniechęca do dużych współczynników. Dla <span class="math inline">\(\lambda=0\)</span> jest to zadanie MNK; zwiększając <span class="math inline">\(\lambda\)</span>, mocniej ograniczamy dopasowanie. <strong>Wyrazu wolnego nie karzemy</strong>: poziom wyniku zależy od umownego początku skali i nie chcemy ściągać go do zera.</p>
 <section id="dlaczego-skala-ma-znaczenie" class="level3" data-number="7.4.1">
 <h3 data-number="7.4.1" class="anchored" data-anchor-id="dlaczego-skala-ma-znaczenie"><span class="header-section-number">7.4.1</span> Dlaczego skala ma znaczenie</h3>
 <p>Niech <code>Income</code> oznacza dochód w tysiącach dolarów. Po przeliczeniu go na dolary wartości cechy rosną tysiąckrotnie, a współczynnik tej samej funkcji predykcji maleje tysiąckrotnie. Jego kwadrat maleje milion razy. Przy tych samych predykcjach kara zależy więc od jednostki. OLS nie ma tego problemu, bo minimalizuje tylko RSS.</p>
@@ -890,10 +827,10 @@ Tabela&nbsp;7.2: Kryteria dla podzbiorów trzech cech. AIC i BIC pomijają wspó
 <p>Pochodna funkcji <span class="math inline">\(\|\y-\X\bbeta\|^2+\lambda\bbeta^\top\bbeta\)</span> względem <span class="math inline">\(\bbeta\)</span> to <span class="math inline">\(-2\X^\top(\y-\X\bbeta)+2\lambda\bbeta\)</span>. Przyrównując ją do zera, otrzymujemy układ <span class="math inline">\((\X^\top\X+\lambda\mathbf I)\bbeta=\X^\top\y\)</span>.</p>
 <div id="thm-ridge" class="theorem">
 <p><span class="theorem-title"><strong>Twierdzenie 7.1 (Rozwiązanie regresji grzbietowej)</strong></span> Dla wycentrowanych danych i <span class="math inline">\(\lambda&gt;0\)</span> zadanie (<a href="#eq-ridge-cel" class="quarto-xref"><span>7.5</span></a>) ma dokładnie jedno rozwiązanie <span id="eq-ridge-rozwiazanie"><span class="math display">\[
-\widehat{\bbeta}_\lambda=(\X^\top\X+\lambda\mathbf I)^{-1}\X^\top\y,
+\widehat\bbeta_\lambda=(\X^\top\X+\lambda\mathbf I)^{-1}\X^\top\y,
 \tag{7.7}\]</span></span> także wtedy, gdy kolumny <span class="math inline">\(\X\)</span> są liniowo zależne.</p>
 </div>
-<p>Dla <span class="math inline">\(\lambda&gt;0\)</span> macierz układu jest dodatnio określona: <span class="math inline">\(\mathbf v^\top(\X^\top\X+\lambda\mathbf I)\mathbf v=\|\X\mathbf v\|^2+\lambda\|\mathbf v\|^2&gt;0\)</span> dla <span class="math inline">\(\mathbf v\ne\mathbf 0\)</span>. Jest więc odwracalna, a funkcja celu jest ściśle wypukła, zatem punkt zerowania gradientu jest jedynym minimum. W obliczeniach rozwiązujemy układ równań, zamiast jawnie liczyć odwrotność. Dla <span class="math inline">\(\lambda=0\)</span> pozostaje zadanie OLS, które może mieć wiele rozwiązań.</p>
+<p>Dla <span class="math inline">\(\lambda&gt;0\)</span> macierz układu jest dodatnio określona: <span class="math inline">\(\mathbf v^\top(\X^\top\X+\lambda\mathbf I)\mathbf v=\|\X\mathbf v\|^2+\lambda\|\mathbf v\|^2&gt;0\)</span> dla <span class="math inline">\(\mathbf v\ne\mathbf 0\)</span>. Jest więc odwracalna, a funkcja celu jest ściśle wypukła, zatem punkt zerowania gradientu jest jedynym minimum. W obliczeniach rozwiązujemy układ równań, zamiast jawnie liczyć odwrotność. Dla <span class="math inline">\(\lambda=0\)</span> pozostaje zadanie MNK, które może mieć wiele rozwiązań.</p>
 <p>W jednej wycentrowanej cesze oznaczmy <span class="math inline">\(s=\sum_i x_i^2&gt;0\)</span> oraz <span class="math inline">\(z=\sum_i x_i y_i\)</span>. OLS daje <span class="math inline">\(\widehat\beta_{\mathrm{OLS}}=z/s\)</span>, a ridge <span id="eq-ridge-jedna-cecha"><span class="math display">\[
 \widehat\beta_\lambda=\frac{z}{s+\lambda}
 =\frac{s}{s+\lambda}\widehat\beta_{\mathrm{OLS}}.
@@ -907,7 +844,7 @@ Tabela&nbsp;7.2: Kryteria dla podzbiorów trzech cech. AIC i BIC pomijają wspó
 <section id="kara-bezwzględna-i-dokładne-zera" class="level3" data-number="7.5.1">
 <h3 data-number="7.5.1" class="anchored" data-anchor-id="kara-bezwzględna-i-dokładne-zera"><span class="header-section-number">7.5.1</span> Kara bezwzględna i dokładne zera</h3>
 <p><strong>LASSO</strong> (ang. <em>least absolute shrinkage and selection operator</em>) <span class="citation" data-cites="tibshirani1996">(<a href="../references.html#ref-tibshirani1996" role="doc-biblioref">Tibshirani 1996</a>)</span> zastępuje sumę kwadratów sumą modułów: <span id="eq-lasso-cel"><span class="math display">\[
-(\widehat\beta_{0,\lambda},\widehat{\bbeta}_\lambda)
+(\widehat\beta_{0,\lambda},\widehat\bbeta_\lambda)
 \in\argmin_{\beta_0,\bbeta}
 \left\{\sum_{i=1}^n(y_i-\beta_0-\x_i^\top\bbeta)^2
 +\lambda\sum_{j=1}^p|\beta_j|\right\}.
@@ -931,7 +868,7 @@ s\beta^2-2z\beta+\lambda|\beta|.
 \lambda_{\mathrm{ridge}}=\alpha_{\mathrm{Ridge}},
 \qquad \lambda_{\mathrm{LASSO}}=2n\alpha_{\mathrm{Lasso}}.
 \tag{7.11}\]</span></span> Te same liczby <code>alpha</code> w obu klasach nie oznaczają tych samych współczynników przy RSS. Również same kary kwadratowa i bezwzględna mają inne skale, więc na rysunku każda rodzina ma własną oś.</p>
-<div id="cell-fig-sciezki-kar" class="cell" data-execution_count="5">
+<div id="cell-fig-sciezki-kar" class="cell" data-execution_count="4">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>cechy_sciezki <span class="op">=</span> [<span class="st">"Income"</span>, <span class="st">"Limit"</span>, <span class="st">"Rating"</span>, <span class="st">"Student"</span>]</span>
@@ -968,7 +905,7 @@ Rysunek&nbsp;7.2: Ścieżki współczynników na uczącej części Credit, po st
 </div>
 </div>
 <p>Przy znikomej karze ridge daje współczynniki bliskie OLS: <span class="math inline">\(308\)</span> przy <code>Limit</code> i <span class="math inline">\(316\)</span> przy <code>Rating</code>. Już przy <span class="math inline">\(\lambda\approx10\)</span> oba są praktycznie równe i dalej maleją razem. Kara <span class="math inline">\(\beta_L^2+\beta_R^2\)</span> przy ustalonej sumie <span class="math inline">\(\beta_L+\beta_R\)</span> jest najmniejsza dla równych składników, a dla dwóch prawie identycznych cech predykcje zależą niemal wyłącznie od sumy.</p>
-<p>Współczynnik <code>Income</code> zmienia znak przy <span class="math inline">\(\lambda\approx280\)</span>: z <span class="math inline">\(-281\)</span> do około <span class="math inline">\(+24\)</span> przy <span class="math inline">\(\lambda=1000\)</span>. Gdy <span class="math inline">\(\lambda\)</span> jest duże w porównaniu z elementami <span class="math inline">\(\X^\top\X\)</span>, wzór (<a href="#eq-ridge-rozwiazanie" class="quarto-xref"><span>7.7</span></a>) daje <span class="math inline">\(\widehat{\bbeta}_\lambda\approx\X^\top\y/\lambda\)</span>. Każdy współczynnik jest wtedy proporcjonalny do zwykłej korelacji cechy z wynikiem, a dla <code>Income</code> wynosi ona <span class="math inline">\(0{,}47\)</span>. Przy małej karze współczynnik opisuje natomiast związek przy ustalonych pozostałych cechach: przy tym samym limicie i ocenie wyższy dochód idzie w parze z niższym saldem.</p>
+<p>Współczynnik <code>Income</code> zmienia znak przy <span class="math inline">\(\lambda\approx280\)</span>: z <span class="math inline">\(-281\)</span> do około <span class="math inline">\(+24\)</span> przy <span class="math inline">\(\lambda=1000\)</span>. Gdy <span class="math inline">\(\lambda\)</span> jest duże w porównaniu z elementami <span class="math inline">\(\X^\top\X\)</span>, wzór (<a href="#eq-ridge-rozwiazanie" class="quarto-xref"><span>7.7</span></a>) daje <span class="math inline">\(\widehat\bbeta_\lambda\approx\X^\top\y/\lambda\)</span>. Każdy współczynnik jest wtedy proporcjonalny do zwykłej korelacji cechy z wynikiem, a dla <code>Income</code> wynosi ona <span class="math inline">\(0{,}47\)</span>. Przy małej karze współczynnik opisuje natomiast związek przy ustalonych pozostałych cechach: przy tym samym limicie i ocenie wyższy dochód idzie w parze z niższym saldem.</p>
 <p>LASSO zeruje kolejno <code>Income</code> (<span class="math inline">\(\lambda\approx3{,}4\cdot10^4\)</span>), <code>Student</code> (<span class="math inline">\(7\cdot10^4\)</span>), <code>Limit</code> (<span class="math inline">\(1{,}5\cdot10^5\)</span>) i <code>Rating</code>. Ostatni próg wynika z (<a href="#eq-lasso-prog" class="quarto-xref"><span>7.10</span></a>). Gdy pozostałe współczynniki są zerami, cecha <span class="math inline">\(j\)</span> widzi wycentrowane wyniki i pozostaje zerem, dopóki <span class="math inline">\(|\sum_i x_{ij}y_i|\leq\lambda/2\)</span>. Wszystkie współczynniki znikają więc od <span class="math inline">\(\lambda=2\max_j|\sum_i x_{ij}y_i|\approx2{,}37\cdot10^5\)</span>. <code>Rating</code> wygrywa z <code>Limit</code> minimalnie: suma <span class="math inline">\(\sum_i x_{ij}y_i\)</span> wynosi <span class="math inline">\(118\,743\)</span> wobec <span class="math inline">\(118\,600\)</span>. Wybór między prawie identycznymi cechami rozstrzyga tu niewielka różnica w próbie.</p>
 </section>
 <section id="kara-jako-budżet" class="level3" data-number="7.5.3">
@@ -977,9 +914,9 @@ Rysunek&nbsp;7.2: Ścieżki współczynników na uczącej części Credit, po st
 \sum_{j=1}^p\beta_j^2\leq t\quad\text{(ridge)},
 \qquad
 \sum_{j=1}^p|\beta_j|\leq t\quad\text{(LASSO)}.
-\tag{7.12}\]</span></span> Liczba <span class="math inline">\(t\)</span> to <strong>budżet</strong> na współczynniki. Duży budżet dopuszcza rozwiązanie OLS; mniejszy wymusza lepszy pod względem RSS punkt w ograniczonym zbiorze. Kara i budżet są dwoma sposobami opisu regularyzacji: rozwiązaniu dla danej dodatniej kary odpowiada budżet równy osiągniętej wielkości wektora. Dla dodatnich budżetów można dobrać odpowiadającą karę; nie jest to ogólnie relacja jeden do jednego. Budżet zerowy może wymagać granicy <span class="math inline">\(\lambda\to\infty\)</span>, jak w ridge.</p>
+\tag{7.12}\]</span></span> Liczba <span class="math inline">\(t\)</span> to <strong>budżet</strong> na współczynniki. Duży budżet dopuszcza rozwiązanie MNK; mniejszy wymusza lepszy pod względem RSS punkt w ograniczonym zbiorze. Kara i budżet są dwoma sposobami opisu regularyzacji: rozwiązaniu dla danej dodatniej kary odpowiada budżet równy osiągniętej wielkości wektora. Dla dodatnich budżetów można dobrać odpowiadającą karę; nie jest to ogólnie relacja jeden do jednego. Budżet zerowy może wymagać granicy <span class="math inline">\(\lambda\to\infty\)</span>, jak w ridge.</p>
 <p>Dla dwóch współczynników budżet ridge wyznacza koło, a LASSO – romb. Poziomice RSS są elipsami wokół rozwiązania OLS (w tym przykładzie okręgami). Szukamy najmniejszej poziomicy, która spotyka zbiór dopuszczalny. Na rysunku <a href="#fig-geometria-kar" class="quarto-xref"><span>7.3</span></a> kontakt z rombem wypada na osi, zatem jeden współczynnik jest zerem. Załamanie granicy daje cały zakres kierunków poziomic, dla których zachodzi taki kontakt. Przy gładkim brzegu koła kontakt na osi wymaga szczególnego ułożenia danych.</p>
-<div id="cell-fig-geometria-kar" class="cell" data-execution_count="6">
+<div id="cell-fig-geometria-kar" class="cell" data-execution_count="5">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>b_ols <span class="op">=</span> np.array([<span class="fl">2.0</span>, <span class="fl">0.6</span>])</span>
@@ -1025,7 +962,7 @@ Rysunek&nbsp;7.3: Minimalizacja tej samej funkcji RSS przy dwóch ograniczeniach
 <p>Zerowy współczynnik LASSO oznacza, że przy danej próbie, reprezentacji i karze procedura nie wykorzystuje tej kolumny. Nie dowodzi braku związku cechy z wynikiem. Dwie cechy mogą zastępować się informacyjnie, a niewielka zmiana próby może zmienić wybraną reprezentantkę. Dlatego warto osobno badać stabilność wyboru i stabilność predykcji (<a href="#exr-stabilnosc-selekcji" class="quarto-xref">Zadanie&nbsp;<span>7.8</span></a>).</p>
 <p>Przy zależnych kolumnach współczynniki LASSO mogą być niejednoznaczne. Na przykład dla dwóch identycznych kolumn rozdzielenie dodatniego współczynnika między nie nie zmienia ani RSS, ani sumy modułów. Liczba niezerowych współczynników nie musi też zmieniać się monotonicznie na całej ścieżce kar. Selekcja do predykcji nie identyfikuje przyczyn zjawiska, podobnie jak zwykła regresja.</p>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -1034,7 +971,7 @@ Rysunek&nbsp;7.3: Minimalizacja tej samej funkcji RSS przy dwóch ograniczeniach
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Wymagane są wyłącznie pojęcia ridge i LASSO z tego rozdziału. Można połączyć obie kary, dodając do RSS <span class="math inline">\(\lambda_1\sum_j|\beta_j|+\lambda_2\sum_j\beta_j^2\)</span>. Dodatnia kara kwadratowa zapewnia jednoznaczność wektora współczynników, a kara bezwzględna zachowuje możliwość zerowania. Taka metoda nazywa się <em>elastic net</em> <span class="citation" data-cites="zou2005">(<a href="../references.html#ref-zou2005" role="doc-biblioref">Zou i Hastie 2005</a>)</span>. Dwa parametry wymagają ustalonej procedury strojenia; nie włączamy ich do poniższego porównania.</p>
 </div>
@@ -1049,7 +986,7 @@ Rysunek&nbsp;7.3: Minimalizacja tej samej funkcji RSS przy dwóch ograniczeniach
 <p>Pozostaje dobrać siłę kary. Błąd uczący skłaniałby do jej osłabiania, więc do wyboru użyjemy pięciokrotnej CV. Test odłożony na początku rozdziału posłuży dopiero do końcowej oceny. Wybór metody – tak samo jak wybór jej ustawień – zostanie zamknięty przed obejrzeniem testu. Przy małej próbie odpowiednikiem tego postępowania jest zagnieżdżenie opisane w sekcji <a href="../1-fundamenty/05-ocena-modeli.html#sec-selekcja-ocena" class="quarto-xref"><span>5.6</span></a>.</p>
 <p>Porównamy OLS, selekcję w przód, ridge i LASSO. Z góry ograniczamy listę kandydatów do siedmiu cech: sześciu liczbowych oraz <code>Student</code>, kodowanego jako <span class="math inline">\(0/1\)</span>. Pozostałych cech jakościowych nie wykorzystujemy w tym przykładzie. Pozwala to skupić się na regularyzacji bez rozbudowy kodu wybierającego całe bloki kategorii.</p>
 <p>Selekcję w przód zdefiniujemy dokładnie tak jak w sekcji <a href="#sec-selekcja-podzbiorow" class="quarto-xref"><span>7.2</span></a>: w każdym kroku wybieramy najmniejszy <strong>uczący RSS</strong>, a liczba kroków jest ustawieniem wybieranym przez CV. Poniższa klasa dopasowuje całą ścieżkę do żądanej długości przy każdym wywołaniu <code>fit</code>. Dzięki temu wewnątrz CV wybiera cechy wyłącznie z aktualnej części uczącej.</p>
-<div id="e3827ce2" class="cell" data-execution_count="7">
+<div id="758112c3" class="cell" data-execution_count="6">
 <details class="code-fold">
 <summary>Kod: selekcja w przód według uczącego RSS</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SelekcjaWPrzod(RegressorMixin, BaseEstimator):</span>
@@ -1080,7 +1017,7 @@ Rysunek&nbsp;7.3: Minimalizacja tej samej funkcji RSS przy dwóch ograniczeniach
 </details>
 </div>
 <p>Dla modelu pustego użyjemy osobno <code>DummyRegressor</code>; pozwala to wybrać również zero cech. Wszystkie przekształcenia wymagające uczenia, w tym standaryzacja, są częścią potoku poddanego CV. Zapisanie mapowania <code>No</code>/<code>Yes</code> jako <span class="math inline">\(0/1\)</span> nie wymaga wyznaczania parametrów na danych.</p>
-<div id="066f5971" class="cell" data-execution_count="8">
+<div id="7459c4af" class="cell" data-execution_count="7">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.dummy <span class="im">import</span> DummyRegressor</span>
@@ -1188,7 +1125,7 @@ Rysunek&nbsp;7.3: Minimalizacja tej samej funkcji RSS przy dwóch ograniczeniach
 </section>
 <section id="krzywe-błędu-i-reguła-jednego-błędu-standardowego" class="level3" data-number="7.6.2">
 <h3 data-number="7.6.2" class="anchored" data-anchor-id="krzywe-błędu-i-reguła-jednego-błędu-standardowego"><span class="header-section-number">7.6.2</span> Krzywe błędu i reguła jednego błędu standardowego</h3>
-<div id="cell-fig-kary-cv" class="cell" data-execution_count="9">
+<div id="cell-fig-kary-cv" class="cell" data-execution_count="8">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>fig, osie <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.8</span>))</span>
@@ -1227,7 +1164,7 @@ Rysunek&nbsp;7.4: Wybór kary na uczącej części Credit. Punkty oznaczają śr
 </div>
 </div>
 </div>
-<div class="cell" data-execution_count="10">
+<div class="cell" data-execution_count="9">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>display(pd.DataFrame([{<span class="st">"rodzina"</span>: nazwa,</span>
@@ -1235,7 +1172,7 @@ Rysunek&nbsp;7.4: Wybór kary na uczącej części Credit. Punkty oznaczają śr
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"alpha 1 SE"</span>: <span class="ss">f"</span><span class="sc">{</span>wybory_1se[nazwa]<span class="sc">:.3g}</span><span class="ss">"</span>}</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>                      <span class="cf">for</span> nazwa <span class="kw">in</span> wybory_1se]).set_index(<span class="st">"rodzina"</span>))</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div id="tbl-kary-1se" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="10">
+<div id="tbl-kary-1se" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="9">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-kary-1se-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.3: Biblioteczne alpha wybrane przez minimum CV i przez regułę 1 SE (rysunek <a href="#fig-kary-cv" class="quarto-xref"><span>7.4</span></a>).
@@ -1283,7 +1220,7 @@ Tabela&nbsp;7.3: Biblioteczne alpha wybrane przez minimum CV i przez regułę 1 
 <section id="końcowa-ocena-i-model-do-używania" class="level3" data-number="7.6.3">
 <h3 data-number="7.6.3" class="anchored" data-anchor-id="końcowa-ocena-i-model-do-używania"><span class="header-section-number">7.6.3</span> Końcowa ocena i model do używania</h3>
 <p><code>GridSearchCV</code> z <code>refit=True</code> dopasował każdą wybraną konfigurację na wszystkich <span class="math inline">\(300\)</span> obserwacjach uczących. Możemy teraz wykorzystać test. MSE mierzymy w dolarach kwadratowych, a RMSE, jego pierwiastek, w dolarach. Dla ustalonego dopasowania przybliżony błąd standardowy testowego MSE wyznaczamy z rozrzutu <span class="math inline">\(100\)</span> indywidualnych strat kwadratowych: <span class="math inline">\(\operatorname{sd}(L_i)/\sqrt{100}\)</span>. Nie jest to niepewność minimum CV.</p>
-<div class="cell" data-execution_count="11">
+<div class="cell" data-execution_count="10">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>wiersze_test <span class="op">=</span> []</span>
@@ -1295,7 +1232,7 @@ Tabela&nbsp;7.3: Biblioteczne alpha wybrane przez minimum CV i przez regułę 1 
 <span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>wyniki_test <span class="op">=</span> pd.DataFrame(wiersze_test).set_index(<span class="st">"metoda"</span>)</span>
 <span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>display(wyniki_test.<span class="bu">round</span>(<span class="dv">2</span>))</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div id="tbl-regularyzacja-test" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="11">
+<div id="tbl-regularyzacja-test" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="10">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-regularyzacja-test-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.4: Ocena pięciu wcześniej ustalonych procedur na 100 odłożonych obserwacjach. Ustawienia i wybór głównej metody pochodzą wyłącznie z CV na części uczącej. SE dotyczy testowego MSE przy ustalonym dopasowaniu.
@@ -1360,19 +1297,19 @@ Tabela&nbsp;7.4: Ocena pięciu wcześniej ustalonych procedur na 100 odłożonyc
 </figure>
 </div>
 </div>
-<div id="86b17cdf" class="cell" data-execution_count="12">
+<div id="1f50d580" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display cell-output-markdown">
 <p>CV wybrała metodę <strong>ridge</strong>. Jej testowe RMSE wynosi <strong>105,2 USD</strong>, a MSE <strong>11069,1 USD²</strong> z przybliżonym błędem standardowym <strong>1409,6 USD²</strong>.</p>
 </div>
 </div>
 <p>Selekcja w przód zachowała wszystkie siedem cech, a LASSO przy wybranej bardzo małej karze nie wyzerowało żadnego współczynnika. OLS, wybrany model selekcji i LASSO dają więc niemal identyczne predykcje. Ridge wybrany przez CV z <span class="math inline">\(\alpha=1\)</span> ma na teście nieco większe MSE: około <span class="math inline">\(11069\)</span> wobec <span class="math inline">\(10969\)</span> dla OLS. Tabeli testowej nie używamy do zmiany wyboru: CV wskazała ridge i ten wybór pozostaje.</p>
-<div id="024a0249" class="cell" data-execution_count="13">
+<div id="050555f1" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display cell-output-markdown">
 <p>Średnia różnica strat ridge i OLS wynosi <strong>100,3 USD²</strong>, a jej błąd standardowy <strong>174,0 USD²</strong>.</p>
 </div>
 </div>
 <p>Obie metody oceniamy na tych samych <span class="math inline">\(100\)</span> obserwacjach, więc niepewność różnicy szacujemy z różnic strat <span class="math inline">\(L_i^{\mathrm{ridge}}-L_i^{\mathrm{OLS}}\)</span> (sekcja <a href="../1-fundamenty/05-ocena-modeli.html#sec-zbior-testowy" class="quarto-xref"><span>5.2</span></a>). Błąd standardowy różnicy jest ponad ośmiokrotnie mniejszy niż błąd standardowy pojedynczego MSE (około <span class="math inline">\(1400\)</span>): obserwacje trudne dla jednej metody są trudne i dla drugiej, więc ich rozrzut w dużej części się znosi. Mimo to różnica nie odróżnia się od zera.</p>
-<div class="cell" data-execution_count="14">
+<div class="cell" data-execution_count="13">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>model_do_uzywania <span class="op">=</span> wyszukiwania[wybrana_metoda].best_estimator_</span>
@@ -1380,7 +1317,7 @@ Tabela&nbsp;7.4: Ocena pięciu wcześniej ustalonych procedur na 100 odłożonyc
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> nazwa <span class="kw">in</span> [<span class="st">"OLS"</span>, <span class="st">"ridge"</span>]}, index<span class="op">=</span>cechy_praktyka)</span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>display(wsp.<span class="bu">round</span>(<span class="dv">1</span>))</span></code></pre></div><button title="Kopiuj do schowka" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div id="tbl-credit-wspolczynniki" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="14">
+<div id="tbl-credit-wspolczynniki" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="13">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-credit-wspolczynniki-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.5: Współczynniki OLS i ridge wybranego przez CV, na skali standaryzowanych cech: dolary salda na jedno odchylenie standardowe cechy.
@@ -1509,7 +1446,7 @@ r_i^{(j)}=y_i-\sum_{k\ne j}x_{ik}\beta_k.
 \frac{\operatorname{sign}(z_j)(|z_j|-\lambda/2)_+}{s_j}.
 \tag{7.15}\]</span></span> Przechodzimy kolejno przez wszystkie kolumny i powtarzamy cykle <span class="citation" data-cites="friedman2007">(<a href="../references.html#ref-friedman2007" role="doc-biblioref">Friedman i in. 2007</a>)</span>. Kolumny o zerowej zmienności usuwamy. Każda aktualizacja minimalizuje funkcję celu po jednej współrzędnej; nie zwiększa więc wartości celu. W przeciwieństwie do niezależnego zastosowania progu do oszacowań OLS, reszta częściowa uwzględnia aktualne współczynniki pozostałych cech.</p>
 <p>Poniższy kod ilustruje cykle dla małego zadania. Przechowuje wartości celu i zatrzymuje się przy małej zmianie współczynników. Jest narzędziem dydaktycznym; biblioteczne solvery dodatkowo kontrolują dokładność warunków optymalności, m.in. przez lukę dualną.</p>
-<div class="cell" data-execution_count="15">
+<div class="cell" data-execution_count="14">
 <details class="code-fold">
 <summary>Kod</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>Z_cd <span class="op">=</span> Z[:, :<span class="dv">3</span>].copy()</span>
@@ -1540,7 +1477,7 @@ r_i^{(j)}=y_i-\sum_{k\ne j}x_{ik}\beta_k.
 <div class="cell-output cell-output-stdout">
 <pre><code>Liczba cykli: 3464</code></pre>
 </div>
-<div id="tbl-lasso-iteracje" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="15">
+<div id="tbl-lasso-iteracje" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="14">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-lasso-iteracje-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Tabela&nbsp;7.6: Aktualizacja współrzędnych i biblioteczne LASSO dla tego samego zadania. Kolumny danych są wycentrowane; lambda wynosi 20.

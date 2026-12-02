@@ -1224,7 +1224,7 @@ zostać przy OLS i użyć błędów standardowych dopuszczających korelację
 w czasie lub w obrębie grupy, w `statsmodels` przez `cov_type="HAC"`
 lub `cov_type="cluster"` w metodzie `fit`.
 
-### Heteroskedastyczność
+### Heteroskedastyczność {#sec-heteroskedastycznosc}
 
 Założenie (Z2) wymaga też jednakowej wariancji błędów
 (**homoskedastyczności**). Jej brak, widoczny jako lejek na wykresie
