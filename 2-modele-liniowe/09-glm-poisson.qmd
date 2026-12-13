@@ -1,3 +1,2819 @@
 # Uogólnione modele liniowe i regresja Poissona {#sec-glm-poisson}
 
-*Rozdział w przygotowaniu.*
+Zbiór *Bikeshare* [@islp, rozdz. 4.6] opisuje wypożyczenia rowerów
+miejskich w systemie Capital Bikeshare w Waszyngtonie w 2011 roku. Jest
+fragmentem zbioru *Bike Sharing* [@fanaeet2014], który obejmuje lata
+2011--2012. Każdy z $8645$ wierszy odpowiada jednej godzinie. Skorzystamy
+z następujących zmiennych:
+
+- `bikers` -- liczba wypożyczeń w danej godzinie;
+- `hr` -- godzina doby, od $0$ do $23$;
+- `mnth` -- miesiąc;
+- `day` -- numer dnia w roku, od $1$ do $365$;
+- `workingday` -- $1$ dla dnia roboczego, $0$ dla soboty, niedzieli
+  i święta;
+- `temp` -- temperatura przeskalowana tak, że wartości $0$ odpowiada
+  $-8\,^\circ\mathrm{C}$, a wartości $1$ odpowiada $39\,^\circ\mathrm{C}$;
+- `weathersit` -- pogoda w czterech kategoriach: `clear` (bezchmurnie lub
+  niewielkie zachmurzenie), `cloudy/misty` (pochmurno lub mgła),
+  `light rain/snow` i `heavy rain/snow` (słabe i silne opady deszczu lub
+  śniegu).
+
+Liczba wypożyczeń w godzinie waha się od $1$ do $651$; średnia wynosi
+$144$, a mediana $109$. Dni roboczych jest $250$ na $365$. W $65\%$
+godzin pogoda należy do kategorii `clear`, w $26\%$ do `cloudy/misty`,
+w $9\%$ zanotowano słabe opady, a silne opady tylko w jednej godzinie.
+
+Rok ma $8760$ godzin, więc w zbiorze brakuje $115$. Dwie trzecie braków
+przypada na godziny od $2$ do $5$ w nocy, w których średnia liczba
+wypożyczeń nie przekracza $20$. Część brakujących godzin to zapewne
+godziny bez wypożyczeń, ale z samego pliku nie da się tego odczytać.
+Godzin z zerową liczbą wypożyczeń w zbiorze nie ma. Wszystkie średnie
+i oceny prognoz w tym rozdziale dotyczą więc godzin zarejestrowanych
+w pliku; na wszystkie godziny roku przenoszą się tylko wtedy, gdy brak
+godziny nie zależy od liczby wypożyczeń.
+
+Zapytamy, ilu wypożyczeń należy się spodziewać w danej godzinie i o ile
+procent zmienia je pogoda.
+
+Zadanie predykcyjne jest następujące: przewidujemy liczbę wypożyczeń
+w godzinach dnia, którego model nie widział, z tego samego roku, znając
+godzinę, miesiąc, rodzaj dnia, temperaturę i pogodę. Nie jest to prognoza
+na następny rok: z danych z jednego roku nie odczytamy, jak z roku na rok
+zmienia się liczba użytkowników systemu. Nie jest to też prognoza
+z wyprzedzeniem, bo temperatura i pogoda z danej godziny nie są znane
+wcześniej.
+
+W sekcji [-@sec-regresja-klasyfikacja] liczba wizyt pacjenta w szpitalu
+była przykładem regresji z wynikiem dyskretnym; padła tam nazwa regresji
+Poissona. Z rozdziału [-@sec-predyktory-optymalne] wiemy, że przy stracie
+kwadratowej najlepszą prognozą jest funkcja regresji
+$\fopt(\x)=\E[Y\mid\X=\x]$, tutaj średnia liczba wypożyczeń w godzinach
+o cechach $\x$. W rozdziale [-@sec-regresja-liniowa] przybliżaliśmy
+$\fopt$ funkcją liniową cech, której współczynniki mają prostą
+interpretację. W rozdziale [-@sec-regresja-logistyczna] wynik był binarny,
+a jego średnia leżała między zerem a jedynką. Zmieniliśmy wtedy model
+liniowy w dwóch miejscach: liniowo od cech zależało przekształcenie
+średniej, a współczynniki wyznaczała metoda największej wiarygodności.
+Liczba wypożyczeń jest nieujemną liczbą całkowitą, więc jej średnia nie
+może być ujemna. Czy wystarczy tu podobna zmiana?
+
+Najpierw dopasujemy do liczby wypożyczeń model liniowy metodą
+najmniejszych kwadratów i sprawdzimy, co zawodzi. Zobaczymy też, dlaczego
+logarytmowanie wyniku zmienia pytanie, na które odpowiada model. Prowadzi
+to do regresji Poissona, w której liniowo od cech zależy logarytm
+średniej, a wynik ma przy danych cechach rozkład Poissona. Jej
+współczynniki wyznaczymy metodą największej wiarygodności, jak
+w rozdziale [-@sec-regresja-logistyczna]. Potem zestawimy regresję
+liniową, logistyczną i Poissona jako trzy przypadki jednego schematu:
+uogólnionego modelu liniowego. Na końcu wrócimy do danych *Bikeshare*,
+odpowiemy na oba pytania i sprawdzimy, czy rozkład Poissona dobrze opisuje
+rozrzut liczby wypożyczeń wokół średniej.
+
+## Liczba zdarzeń jako wynik {#sec-poisson-liczba-zdarzen}
+
+Niech $Y$ oznacza liczbę wypożyczeń w godzinie, a $\X$ wektor cech tej
+godziny: godzinę doby, miesiąc, rodzaj dnia, temperaturę i pogodę.
+Szukamy funkcji regresji $\fopt(\x)=\E[Y\mid\X=\x]$.
+
+Silne opady zanotowano w jednej godzinie. Z jednej obserwacji nie da się
+wiarygodnie oszacować osobnego współczynnika, a po podziale danych ta
+kategoria mogłaby w ogóle nie trafić do części uczącej. Łączymy ją więc
+ze słabymi opadami i dalej rozróżniamy trzy rodzaje pogody: `pogodnie` (dotąd `clear`), `pochmurno`
+(`cloudy/misty`) i `opady`.
+
+Zanim cokolwiek dopasujemy, odkładamy jedną czwartą danych do końcowej
+oceny. Losujemy całe dni, nie pojedyncze godziny. Godziny tego samego
+dnia mają podobną pogodę i podobny ruch, także z przyczyn, których nie
+ma wśród cech. Gdybyśmy losowali pojedyncze godziny, model byłby oceniany
+na godzinach z dni, których pozostałe godziny widział, a zadanie dotyczy
+dni niewidzianych. To przypadek obserwacji zgrupowanych z sekcji
+[-@sec-wyciek]. Wykresy i interpretacje poprzedzające końcową ocenę
+korzystają tylko z części uczącej.
+
+```{python}
+#| label: przygotowanie-bikeshare
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from pathlib import Path
+from IPython.display import display, Markdown
+from sklearn.model_selection import GroupShuffleSplit
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+sciezka = Path('dane/Bikeshare.csv')
+if not sciezka.exists():
+    sciezka = Path('../dane/Bikeshare.csv')
+rowery = pd.read_csv(sciezka)
+assert rowery.shape == (8645, 15)
+assert not rowery.isna().any().any()
+
+miesiace = ['Jan', 'Feb', 'March', 'April', 'May', 'June',
+            'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
+rowery['mnth'] = pd.Categorical(rowery.mnth, categories=miesiace)
+rowery['hr'] = pd.Categorical(rowery.hr, categories=range(24))
+rowery['pogoda'] = pd.Categorical(
+    rowery.weathersit.map({'clear': 'pogodnie',
+                           'cloudy/misty': 'pochmurno',
+                           'light rain/snow': 'opady',
+                           'heavy rain/snow': 'opady'}),
+    categories=['pogodnie', 'pochmurno', 'opady'])
+
+# Do testu trafiają całe dni: grupą jest numer dnia w roku.
+podzial = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=2026)
+i_ucz, i_test = next(podzial.split(rowery, groups=rowery.day))
+ucz, test = rowery.iloc[i_ucz], rowery.iloc[i_test]
+assert set(ucz.day).isdisjoint(test.day)
+kolory = ['#0072B2', '#D55E00', '#009E73']
+
+def tabela(df, floatfmt='.4g'):
+    display(Markdown(df.to_markdown(index=False, floatfmt=floatfmt)))
+
+tabela(pd.DataFrame({'część': ['ucząca', 'testowa'],
+                    'liczba dni': [ucz.day.nunique(), test.day.nunique()],
+                    'liczba godzin': [len(ucz), len(test)],
+                    'średnia liczba wypożyczeń': [ucz.bikers.mean(),
+                                                  test.bikers.mean()]}))
+```
+
+Dopasujmy metodą najmniejszych kwadratów model z cechami, których
+używają @islp:
+
+```
+bikers ~ workingday + temp + pogoda + mnth + hr
+```
+
+Temperatura wchodzi do modelu liniowo, a godzina, miesiąc i pogoda jako
+cechy jakościowe (sekcja [-@sec-cechy-jakosciowe]) z poziomami
+odniesienia: godziną $0$, styczniem i kategorią `pogodnie`. Model ma
+$39$ współczynników. @fig-bikeshare-reszty-ols przedstawia jego reszty
+względem prognoz, jak w sekcji [-@sec-diagnostyka]. Jaki zakres mają
+prognozy? Jak szerokość chmury punktów zmienia się wraz z prognozą?
+
+```{python}
+#| label: fig-bikeshare-reszty-ols
+#| fig-cap: "Reszty modelu liniowego dla liczby wypożyczeń względem prognoz, część ucząca. Szare tło: prognozy ujemne. Linia przerywana: reszty $-\\widehat y$, które odpowiadałyby zerowej liczbie wypożyczeń; poniżej tej linii reszty leżeć nie mogą."
+cechy = 'workingday + temp + pogoda + mnth + hr'
+ols = smf.ols('bikers ~ ' + cechy, data=ucz).fit()
+prognoza, reszta = ols.fittedvalues, ols.resid
+zakres = np.array([prognoza.min() - 15, prognoza.max() + 15])
+fig, ax = plt.subplots(figsize=(7, 4.2))
+ax.axvspan(zakres[0], 0, color='0.9', lw=0)
+ax.scatter(prognoza, reszta, s=6, alpha=0.3, color=kolory[0], linewidths=0)
+ax.plot(zakres, -zakres, color='0.3', ls='--', lw=1)
+ax.axhline(0, color='black', lw=0.8)
+ax.set(xlim=zakres, ylim=(reszta.min() - 20, reszta.max() + 20),
+       xlabel=r'prognoza $\widehat y$', ylabel='reszta $e$')
+plt.tight_layout()
+plt.show()
+```
+
+Prognozy są ujemne dla $606$ godzin, czyli $9{,}4\%$ części uczącej.
+Dziewięć na dziesięć z nich to godziny od $0$ do $6$, a blisko trzy
+czwarte przypada na styczeń, luty i marzec. Najniższa prognoza, $-135$,
+dotyczy godziny $3$ w nocy w styczniowy dzień roboczy z opadami;
+zanotowano wtedy jedno wypożyczenie.
+
+Ujemne prognozy wynikają z postaci modelu. Model liniowy dodaje do siebie
+poprawki za godzinę, miesiąc i pogodę, więc różnica między godziną $17$
+a godziną $3$ jest w nim taka sama w każdym miesiącu: $329$ wypożyczeń.
+W danych uczących średnie dla tych dwóch godzin różnią się o $409$
+w lipcu i o $117$ w styczniu, kiedy cały ruch jest ponad trzy razy
+mniejszy niż w lipcu. Nocna poprawka wspólna dla całego roku, odjęta od niskiego
+zimowego poziomu, daje liczbę ujemną.
+
+Obcięcie prognoz do zera przywraca poprawny zakres, ale nie zmienia
+sposobu dopasowania. Średnia równa zeru oznaczałaby ponadto, że
+w takich godzinach nikt nigdy nie wypożycza roweru.
+
+Druga obserwacja dotyczy rozrzutu. Podzielmy godziny według prognozy
+i w każdej grupie policzmy średnią i odchylenie standardowe reszt.
+
+```{python}
+#| label: bikeshare-reszty-grupy
+grupa = pd.cut(prognoza, [-np.inf, 0, 100, 200, 300, np.inf],
+               labels=['poniżej 0', 'od 0 do 100', 'od 100 do 200',
+                       'od 200 do 300', 'powyżej 300'])
+zestawienie = (reszta.groupby(grupa, observed=True)
+               .agg(['size', 'mean', 'std']).reset_index())
+zestawienie.columns = ['prognoza', 'liczba godzin', 'średnia reszt',
+                       'odchylenie standardowe reszt']
+tabela(zestawienie, floatfmt='.1f')
+```
+
+Odchylenie standardowe reszt rośnie z około $30$ dla prognoz poniżej
+$100$ do $127$ dla prognoz powyżej $300$. Założenie (Z2) o jednakowej
+wariancji błędów (@def-zalozenia-mnk) takiego wzrostu nie dopuszcza.
+
+Z tabeli nie wynika jednak, jak wariancja liczby wypożyczeń zależy od
+jej średniej przy ustalonych cechach, bo reszty łączą dwa zjawiska:
+zmienną wariancję i błędną postać średniej. Gdyby postać średniej była
+trafna, średnia reszt byłaby w każdej grupie bliska zeru, a w skrajnych
+grupach wynosi $53$ i $34$. Model przypisuje też dniom roboczym i wolnym
+ten sam kształt profilu godzinowego, przesunięty o stałą. W danych
+uczących dni robocze mają dwa szczyty, około godziny $8$ i $17$, a dni
+wolne jeden, szeroki, od $12$ do $16$. Część rozrzutu reszt pochodzi
+więc z systematycznych błędów średniej. Do profili godzinowych wrócimy
+w sekcji [-@sec-poisson-bikeshare].
+
+Tak jak w sekcji [-@sec-logistyczna-odpowiedz-binarna], sama zmienna
+wariancja psuje klasyczne błędy standardowe (sekcja
+[-@sec-heteroskedastycznosc]), ale nie obciąża oszacowania średniej. Do
+zmiany postaci modelu skłaniają ujemne prognozy i ich przyczyna:
+poprawki, które się dodają.
+
+Ujemnych prognoz nie będzie, jeśli cechy będą zmieniać średnią przez
+mnożenie: opady zmniejszają wtedy liczbę wypożyczeń o ustalony procent,
+a nie o ustaloną liczbę rowerów. Logarytm zamienia mnożenie na
+dodawanie, więc model liniowy powinien dotyczyć logarytmu. W sekcji
+[-@sec-heteroskedastycznosc] modelowanie $\log Y$ zamiast $Y$ było też
+sposobem na rozrzut rosnący z poziomem wyniku. Dopasujmy zatem metodą
+najmniejszych kwadratów model dla $\log Y$ z tymi samymi cechami.
+Prognozę liczby wypożyczeń obliczamy jako $e^{\widehat z}$, gdzie
+$\widehat z$ jest prognozą logarytmu; jest ona zawsze dodatnia.
+
+```{python}
+#| label: bikeshare-regresja-logarytmu
+ols_log = smf.ols('np.log(bikers) ~ ' + cechy, data=ucz).fit()
+tabela(pd.DataFrame({
+    'wielkość': ['średnia liczba wypożyczeń',
+                 'średnia prognoz OLS dla Y',
+                 'średnia prognoz OLS dla log Y po odwróceniu logarytmu'],
+    'wartość': [ucz.bikers.mean(), prognoza.mean(),
+                np.exp(ols_log.fittedvalues).mean()]}), floatfmt='.1f')
+```
+
+Prognozy uzyskane z regresji logarytmu są w części uczącej przeciętnie
+o $9\%$ za niskie. Średnia prognoz zwykłego modelu liniowego zgadza się
+ze średnią wyniku, bo reszty modelu z wyrazem wolnym sumują się do zera
+([-@eq-reszty-prostopadle]).
+
+Regresja logarytmu szacuje inną wielkość niż średnia liczba wypożyczeń.
+Metoda najmniejszych kwadratów zastosowana do $\log Y$ przybliża
+$\E[\log Y\mid\X=\x]$, a dla dodatniego wyniku
+$$
+e^{\E[\log Y\mid\X=\x]}\le\E[Y\mid\X=\x].
+$$
+Po lewej stronie stoi średnia geometryczna rozkładu warunkowego, po
+prawej arytmetyczna. Równość zachodzi tylko wtedy, gdy przy cechach $\x$
+wynik jest stały. W modelu z normalnym błędem z zadania
+[-@exr-logarytm-wyniku] lewa strona jest medianą warunkową, a prawa jest
+od niej $e^{\sigma^2/2}$ razy większa. Nawet dokładna znajomość
+$\E[\log Y\mid\X=\x]$ nie daje więc średniej liczby wypożyczeń przez
+samo potęgowanie. Regresja logarytmu odpowiada na pytanie o przeciętny
+logarytm liczby wypożyczeń, a pytaliśmy o przeciętną liczbę wypożyczeń.
+
+Drugi kłopot sprawiają zera. W zbiorze *Bikeshare* ich nie ma, ale
+w danych o liczbie zdarzeń są zwykle częste, a $\log 0$ nie jest
+określony. Stosuje się wtedy $\log(Y+1)$ albo $\log(Y+c)$ z inną stałą
+$c>0$. Wybór stałej jest dowolny, a zmienia dopasowanie najbardziej tam,
+gdzie liczby zdarzeń są małe.
+
+Potrzebny jest więc model, w którym liniowo od cech zależy logarytm
+średniej, $\log\E[Y\mid\X=\x]$, zamiast średniej logarytmu. Wyniku nie
+trzeba wtedy przekształcać, więc zera nie przeszkadzają, a średnia
+$e^{s}$ jest dodatnia dla każdej wartości $s$ funkcji liniowej. Tak jak
+w regresji logistycznej, zmienimy klasę funkcji i kryterium dopasowania.
+
+## Rozkład Poissona i model regresji {#sec-poisson-model}
+
+Model logistyczny miał dwie części: rozkład wyniku przy ustalonych
+cechach i funkcję liniową, od której zależy parametr tego rozkładu.
+Wynik binarny ma zawsze rozkład Bernoulliego, więc pierwszej części nie
+trzeba było wybierać. Liczba zdarzeń przyjmuje wartości $0,1,2,\ldots$,
+a rozkładów na tym zbiorze jest wiele. Zaczynamy od najprostszego,
+z jednym parametrem.
+
+Zmienna losowa $Y$ ma **rozkład Poissona** z parametrem $\mu>0$, co
+zapisujemy $Y\sim\operatorname{Poisson}(\mu)$, jeśli
+$$
+\Prob(Y=k)=\frac{\mu^k}{k!}e^{-\mu},\qquad k=0,1,2,\ldots
+$$ {#eq-rozklad-poissona}
+Prawdopodobieństwa sumują się do jedynki, bo
+$\sum_{k=0}^\infty\mu^k/k!=e^{\mu}$. W wielu podręcznikach parametr
+oznacza się $\lambda$; w rozdziałach [-@sec-selekcja-regularyzacja]
+i [-@sec-regresja-logistyczna] $\lambda$ była siłą kary, więc piszemy
+$\mu$.
+
+Parametr jest średnią rozkładu. W sumie określającej $\E Y$ składnik
+z $k=0$ jest zerem, a w pozostałych $k/k!=1/(k-1)!$, więc
+$$
+\E Y=\sum_{k=1}^\infty k\,\frac{\mu^k}{k!}e^{-\mu}
+=\mu\sum_{k=1}^\infty\frac{\mu^{k-1}}{(k-1)!}e^{-\mu}=\mu .
+$$
+Ostatnia suma jest równa $1$, bo po zmianie numeracji składników jest
+sumą wszystkich prawdopodobieństw ([-@eq-rozklad-poissona]). Ten sam
+rachunek z $k(k-1)/k!=1/(k-2)!$ daje $\E[Y(Y-1)]=\mu^2$, a stąd
+$$
+\Var Y=\E[Y(Y-1)]+\E Y-(\E Y)^2=\mu^2+\mu-\mu^2=\mu .
+$$
+W rozkładzie Poissona wariancja jest równa średniej:
+$$
+\E Y=\Var Y=\mu .
+$$ {#eq-poisson-srednia-wariancja}
+Jeden parametr wyznacza więc położenie i rozrzut jednocześnie.
+Odchylenie standardowe wynosi $\sqrt\mu$. Rośnie ze średnią, ale wolniej
+od niej, więc jego stosunek do średniej, $1/\sqrt\mu$, maleje.
+
+@fig-poisson-rozklady przedstawia rozkład dla trzech wartości $\mu$. Jak
+ze wzrostem $\mu$ zmienia się kształt rozkładu? Jaką część zakresu od
+zera do średniej zajmują wartości o widocznym prawdopodobieństwie?
+
+```{python}
+#| label: fig-poisson-rozklady
+#| fig-cap: "Funkcja prawdopodobieństwa rozkładu Poissona dla trzech wartości $\\mu$. Każdy panel ma własne skale osi."
+from scipy import stats
+
+fig, axes = plt.subplots(1, 3, figsize=(10, 3.2))
+for ax, mu, k_max in zip(axes, [2, 10, 50], [9, 24, 80]):
+    k = np.arange(k_max + 1)
+    ax.bar(k, stats.poisson(mu).pmf(k), width=0.8, color=kolory[0])
+    ax.set(title=rf'$\mu={mu}$', xlabel='liczba zdarzeń $k$', xlim=(-0.8, k_max + 0.8))
+axes[0].set_ylabel('prawdopodobieństwo')
+plt.tight_layout()
+plt.show()
+```
+
+Przy $\mu=2$ rozkład jest niesymetryczny. Zero ma prawdopodobieństwo
+$e^{-2}\approx0{,}135$, najbardziej prawdopodobne są wartości $1$ i $2$,
+a wartości większe od $5$ mają łącznie prawdopodobieństwo $0{,}017$.
+Przy $\mu=50$ kształt jest bliski krzywej normalnej o średniej $50$
+i odchyleniu standardowym $\sqrt{50}\approx7{,}1$:
+z prawdopodobieństwem $0{,}95$ wynik leży między $37$ a $64$, a wartości
+poniżej $30$ mają łącznie prawdopodobieństwo około $0{,}001$.
+
+Rozkład Poissona opisuje liczbę zdarzeń, gdy okazji do zdarzenia jest
+wiele, są od siebie niezależne i każda z małym prawdopodobieństwem
+kończy się zdarzeniem. W naszym przykładzie okazjami są mieszkańcy
+miasta: jest ich wielu, a każdy z małym prawdopodobieństwem wypożycza
+rower w danej godzinie.
+
+::: {.callout-note collapse="true"}
+## Rozkład Poissona jako granica rozkładu dwumianowego
+Wymagane są rozkład dwumianowy i granica $(1-\mu/n)^n\to e^{-\mu}$.
+
+Niech w każdej z $n$ niezależnych prób zdarzenie zachodzi
+z prawdopodobieństwem $\mu/n$. Liczba zdarzeń $S_n$ ma rozkład
+dwumianowy o średniej $n\cdot\mu/n=\mu$. Dla ustalonego $k$
+$$
+\Prob(S_n=k)=\binom nk\Bigl(\frac\mu n\Bigr)^{k}
+\Bigl(1-\frac\mu n\Bigr)^{n-k}
+=\frac{\mu^k}{k!}\cdot\frac{n(n-1)\cdots(n-k+1)}{n^k}
+\cdot\Bigl(1-\frac\mu n\Bigr)^{n}\cdot\Bigl(1-\frac\mu n\Bigr)^{-k}.
+$$
+Gdy $n\to\infty$, drugi i czwarty czynnik dążą do $1$, a trzeci do
+$e^{-\mu}$. Granicą jest więc prawdopodobieństwo
+([-@eq-rozklad-poissona]). Wariancja rozkładu dwumianowego,
+$n\cdot\frac\mu n\bigl(1-\frac\mu n\bigr)$, dąży do $\mu$, zgodnie
+z ([-@eq-poisson-srednia-wariancja]).
+
+Rachunek korzysta z niezależności prób. Gdy zdarzenia od siebie zależą,
+na przykład kilka osób wypożycza rowery razem, liczba zdarzeń ma zwykle
+większą wariancję niż w rozkładzie Poissona o tej samej średniej.
+:::
+
+### Model regresji Poissona
+
+**Model regresji Poissona** zakłada, że przy ustalonych cechach $Y$ ma
+rozkład Poissona, a liniowo od cech zależy logarytm jego średniej:
+$$
+Y\mid\X=\x\sim\operatorname{Poisson}(\mu_{\bbeta}(\x)),
+\qquad
+\log\mu_{\bbeta}(\x)=\beta_0+\sum_{j=1}^p\beta_jx_j.
+$$ {#eq-model-poissona}
+Oznaczmy prawą stronę drugiej równości przez $s_{\bbeta}(\x)$, jak
+w sekcji [-@sec-model-logistyczny]. Wtedy
+$$
+\mu_{\bbeta}(\x)=e^{s_{\bbeta}(\x)}
+$$
+jest średnią liczbą zdarzeń przy cechach $\x$ przewidywaną przez model:
+model zakłada, że $\E[Y\mid\X=\x]=\mu_{\bbeta}(\x)$. Funkcja wykładnicza
+przyjmuje tylko wartości dodatnie, więc przy każdym wektorze parametrów
+średnia jest dodatnia. Model nazywa się też **log-liniowym**, bo funkcją
+liniową cech jest logarytm średniej.
+
+Zapis ([-@eq-model-poissona]) ma ten sam układ co model logistyczny.
+Pierwsza część podaje rozkład wyniku przy ustalonych cechach. Druga
+mówi, że funkcją liniową cech jest przekształcenie średniej tego
+rozkładu, dobrane tak, by przyjmowało wartości na całej prostej. Średnią
+rozkładu Bernoulliego jest prawdopodobieństwo z przedziału $(0,1)$,
+a przekształceniem logit. Średnia rozkładu Poissona leży w $(0,\infty)$,
+a przekształceniem jest logarytm. Miejsce sigmoidy zajmuje funkcja
+wykładnicza.
+
+Symbol $\fopt$ zostaje przy prawdziwej średniej warunkowej. Każdy wektor
+parametrów $\bbeta$ wyznacza funkcję $\mu_{\bbeta}$, ale $\fopt$ nie
+musi być żadną z nich: jeśli logarytm prawdziwej średniej nie jest
+liniową funkcją cech, model może ją tylko przybliżać. Gdy parametry
+wyznaczymy z danych, oszacowaniem $\fopt$ będzie
+$\widehat f=\mu_{\widehat{\bbeta}}$. Podobnie jak regresja logistyczna,
+model jest dyskryminacyjny: nie zakłada niczego o rozkładzie cech.
+
+### Interpretacja współczynników
+
+Niech $\x'$ różni się od $\x$ tylko $j$-tą cechą, większą o $\Delta$.
+Wtedy $s_{\bbeta}(\x')-s_{\bbeta}(\x)=\beta_j\Delta$, więc
+$$
+\frac{\mu_{\bbeta}(\x')}{\mu_{\bbeta}(\x)}
+=\frac{e^{s_{\bbeta}(\x')}}{e^{s_{\bbeta}(\x)}}=e^{\beta_j\Delta}.
+$$
+Średnia zostaje pomnożona przez $e^{\beta_j\Delta}$, bez względu na
+wartości pozostałych cech i na to, ile wynosiła przed zmianą.
+W regresji logistycznej taki mnożnik dotyczył szansy, a zmiana
+prawdopodobieństwa zależała od prawdopodobieństwa wyjściowego. Tutaj mnożnik
+dotyczy samej średniej, więc pytanie „o ile procent” ma jedną odpowiedź
+dla wszystkich godzin. Zmiana wyrażona liczbą zdarzeń,
+$\mu_{\bbeta}(\x)\bigl(e^{\beta_j\Delta}-1\bigr)$, jest proporcjonalna
+do średniej wyjściowej.
+
+Współczynniki wyznaczymy z danych w następnej sekcji. Już teraz
+skorzystamy z modelu dopasowanego do części uczącej, z tymi samymi
+cechami co model liniowy z sekcji [-@sec-poisson-liczba-zdarzen].
+
+```{python}
+#| label: tbl-bikeshare-mnozniki
+#| tbl-cap: "Wybrane współczynniki regresji Poissona dla liczby wypożyczeń i odpowiadające im mnożniki średniej, część ucząca."
+pois = smf.glm('bikers ~ ' + cechy, data=ucz,
+               family=sm.families.Poisson()).fit()
+assert pois.converged
+wybrane = {'pogoda[T.pochmurno]': 'pogoda: pochmurno',
+           'pogoda[T.opady]': 'pogoda: opady',
+           'temp': 'temp',
+           'workingday': 'workingday'}
+beta = pois.params[list(wybrane)]
+tabela(pd.DataFrame({'cecha': list(wybrane.values()),
+                     'współczynnik': beta.values,
+                     'mnożnik średniej': np.exp(beta.values)}),
+       floatfmt='.3f')
+```
+
+Poziomem odniesienia pogody jest `pogodnie`. Mnożnik $0{,}935$ przy
+`pochmurno` znaczy, że dla godziny pochmurnej model przewiduje średnią
+o $6{,}5\%$ niższą niż dla godziny pogodnej o tej samej porze, w tym
+samym miesiącu, przy tej samej temperaturze i tym samym rodzaju dnia.
+Przy opadach średnia jest o $43\%$ niższa niż w godzinie pogodnej. Jak w sekcji [-@sec-model-liniowy], są to porównania godzin
+o różnej pogodzie, a nie przyczynowy efekt pogody.
+
+Dwa poziomy inne niż poziom odniesienia porównujemy ilorazem mnożników.
+Średnia przy opadach stanowi
+$$
+e^{-0{,}563-(-0{,}067)}=\frac{0{,}570}{0{,}935}\approx0{,}61
+$$
+średniej z godziny pochmurnej, jest więc o $39\%$ niższa.
+
+Dla małych $\beta$ mamy $e^{\beta}\approx1+\beta$, więc współczynnik
+pomnożony przez $100$ jest w przybliżeniu zmianą procentową. Przy
+współczynniku $-0{,}067$ przybliżenie daje spadek o $6{,}7\%$, a dokładny
+rachunek $6{,}5\%$. Przy $-0{,}563$ różnica jest już duża: przybliżenie
+daje $56\%$, a dokładny rachunek $43\%$.
+
+Współczynnik $0{,}769$ przy `temp` dotyczy zmiany o całą skalę tej
+cechy, czyli o $47\,^\circ\mathrm{C}$. Wzrost temperatury o jeden
+stopień to $\Delta=1/47$ i mnożnik $e^{0{,}769/47}\approx1{,}0165$:
+średnia rośnie o $1{,}65\%$. Wzrost o $10$ stopni daje mnożnik
+$e^{7{,}69/47}\approx1{,}18$. Model przypisuje każdemu stopniowi ten sam
+mnożnik, w mrozie i w upale.
+
+Wróćmy do ujemnych prognoz. Najniższa prognoza modelu liniowego, $-135$,
+dotyczyła godziny $3$ w styczniowy dzień roboczy z opadami. Model
+Poissona przewiduje dla niej średnio $2{,}2$ wypożyczenia. W modelu
+liniowym godziny $17$ i $3$ różniły się o $329$ wypożyczeń w każdym
+miesiącu. W modelu Poissona współczynniki tych godzin wynoszą $2{,}087$
+i $-1{,}464$, więc średnia z godziny $17$ jest
+$e^{2{,}087+1{,}464}\approx35$ razy większa niż z godziny $3$ przy tej
+samej temperaturze, pogodzie i rodzaju dnia. Iloraz też jest taki sam
+w każdym miesiącu, ale zimą oznacza mniejszą różnicę liczby wypożyczeń
+niż latem.
+
+Model bez interakcji narzuca własne ograniczenia, tym razem na
+mnożniki. Opady zmniejszają średnią o $43\%$ o każdej godzinie
+i w każdym miesiącu. Dzień roboczy mnoży średnią każdej godziny przez
+$0{,}98$, więc profil godzinowy dni roboczych jest w modelu profilem dni
+wolnych pomnożonym przez stałą. W sekcji
+[-@sec-poisson-liczba-zdarzen] widzieliśmy, że w danych te profile mają
+różne kształty: dwa szczyty w dni robocze i jeden w dni wolne. Cechy
+jakościowe i interakcje wprowadzamy tak jak w regresji liniowej (sekcje
+[-@sec-cechy-jakosciowe] i [-@sec-interakcje-nieliniowosc]). Interakcja
+godziny z rodzajem dnia daje każdej godzinie osobny mnożnik dnia
+roboczego; dodamy ją w sekcji [-@sec-poisson-bikeshare].
+
+### Rozkład wokół średniej
+
+Model ([-@eq-model-poissona]) zawiera dwa założenia. Pierwsze dotyczy
+średniej: jej logarytm jest liniową funkcją cech. Tylko z niego
+korzystały odczyty współczynników powyżej. Drugie dotyczy rozkładu
+wyniku wokół średniej: jest nim rozkład Poissona, więc
+$\mu_{\bbeta}(\x)$ wyznacza prawdopodobieństwo każdej liczby zdarzeń,
+kwantyle i wariancję.
+
+Dla styczniowej godziny nocnej ze średnią $2{,}2$ model podaje
+prawdopodobieństwo $0{,}12$, że nikt nie wypożyczy roweru, $0{,}25$, że
+będzie jedno wypożyczenie, i $0{,}98$, że nie więcej niż pięć. Dla
+godziny ze średnią $400$ odchylenie standardowe wynosi
+$\sqrt{400}=20$, a liczba wypożyczeń z prawdopodobieństwem $0{,}95$
+leży między $361$ a $440$. Z takich liczb korzysta ktoś, kto pyta, ile
+rowerów wystarczy w godzinie szczytu z zadanym prawdopodobieństwem.
+
+W sekcji [-@sec-poisson-liczba-zdarzen] odchylenie standardowe reszt
+modelu liniowego rosło z prognozą. W rozkładzie Poissona rozrzut też
+rośnie ze średnią, ale w ustalony sposób: wariancja jest równa średniej
+i model nie ma parametru, którym można by ją zmienić. Przy średniej
+$400$ dopuszcza odchylenia rzędu $5\%$. Czy liczba wypożyczeń w danych
+*Bikeshare* trzyma się prognoz tak blisko, sprawdzimy na dopasowanym
+modelu w sekcji [-@sec-poisson-bikeshare].
+
+## Dopasowanie modelu {#sec-poisson-dopasowanie}
+
+Model ([-@eq-model-poissona]) określa rozkład liczby zdarzeń przy danych
+cechach, więc jego parametry można wyznaczyć tak jak w sekcji
+[-@sec-logistyczna-wiarygodnosc]: metodą największej wiarygodności. Dla
+obserwacji $(\x_i,y_i)$ oznaczmy $\mu_i=\mu_{\bbeta}(\x_i)$.
+Zaobserwowanej liczbie zdarzeń $y_i$ model przypisuje prawdopodobieństwo
+$$
+\Prob(Y_i=y_i\mid\X_i=\x_i)=\frac{\mu_i^{y_i}}{y_i!}e^{-\mu_i}.
+$$
+Jeśli obserwacje są niezależne, wiarygodność jest iloczynem tych
+prawdopodobieństw, a jej logarytm sumą
+$$
+\ell(\bbeta)=\sum_{i=1}^n\bigl(y_i\log\mu_i-\mu_i-\log y_i!\bigr).
+$$
+Składnik $\log y_i!$ nie zależy od parametrów. Po jego pominięciu,
+zmianie znaku i podzieleniu przez $n$ otrzymujemy funkcję, którą
+minimalizujemy:
+$$
+J(\bbeta)=\frac1n\sum_{i=1}^n\bigl(\mu_i-y_i\log\mu_i\bigr)
+=\frac1n\sum_{i=1}^n\bigl(e^{s_i}-y_is_i\bigr),
+$$ {#eq-poisson-strata}
+gdzie $s_i=s_{\bbeta}(\x_i)=\log\mu_i$. W języku sekcji
+[-@sec-trening-modelu] jest to minimalizacja ryzyka empirycznego ze
+stratą $\mu-y\log\mu$ w klasie modeli log-liniowych. Stratę kwadratową
+z regresji liniowej i stratę logarytmiczną z regresji logistycznej
+zastępuje strata wyznaczona przez rozkład Poissona.
+
+Przy ustalonym $y>0$ strata $\mu-y\log\mu$ ma względem prognozy $\mu$
+pochodną $1-y/\mu$, ujemną dla $\mu<y$ i dodatnią dla $\mu>y$.
+Najmniejsza jest więc dla prognozy równej obserwacji. Dla $y=0$ strata
+wynosi $\mu$ i maleje, gdy prognoza zbliża się do zera.
+
+W danych *Bikeshare* godziny tego samego dnia niezależne nie są (sekcja
+[-@sec-poisson-liczba-zdarzen]). Funkcja $J$ pozostaje wtedy średnią
+stratą w próbie i można ją minimalizować tak samo. Zależność obserwacji
+zmienia ocenę niepewności współczynników; wrócimy do tego w ramce
+kończącej sekcję [-@sec-poisson-bikeshare].
+
+::: {.callout-note collapse="true"}
+## Strata $\mu-y\log\mu$ a średnia warunkowa
+Wymagane są warunkowa wartość oczekiwana i badanie znaku pochodnej.
+
+Ustalmy $\x$ i oznaczmy $m=\E[Y\mid\X=\x]$; niech $m>0$. Oczekiwana
+strata prognozy $\mu>0$ wynosi
+$$
+r(\mu)=\E[\mu-Y\log\mu\mid\X=\x]=\mu-m\log\mu.
+$$
+Pochodna $r'(\mu)=1-m/\mu$ jest ujemna dla $\mu<m$ i dodatnia dla
+$\mu>m$, więc minimum przypada w $\mu=m$. Rachunek korzysta tylko ze
+średniej rozkładu warunkowego: $Y$ nie musi mieć rozkładu Poissona.
+Podobnie jak przy stracie kwadratowej (twierdzenie
+[-@thm-funkcja-regresji]), najmniejszą oczekiwaną stratę daje prognoza
+równa średniej warunkowej. Taki sam rachunek dla straty logarytmicznej
+zawiera ramka „Ocena prawdopodobieństw” w sekcji
+[-@sec-rozszerzenia-predykcji].
+
+Obowiązują zastrzeżenia z sekcji [-@sec-logistyczna-wiarygodnosc].
+Prognozę wybieraliśmy tu dowolnie, osobno dla każdego $\x$, a model
+ogranicza wybór do funkcji o liniowym logarytmie. Rachunek dotyczy
+ponadto straty oczekiwanej, a parametry dopasowujemy do skończonej próby.
+:::
+
+### Gradient i hesjan
+
+Jak w sekcji [-@sec-mnk], do wektora cech dołączamy jedynkę,
+$\tilde\x_i=(1,\x_i^\top)^\top$, a przez $\X$ oznaczamy macierz
+projektową o wierszach $\tilde\x_i^\top$. Wtedy
+$s_i=\tilde\x_i^\top\bbeta$. Strata $i$-tej obserwacji,
+$e^{s_i}-y_is_i$, ma względem $s_i$ pochodną $e^{s_i}-y_i=\mu_i-y_i$,
+stąd
+$$
+\nabla J(\bbeta)=\frac1n\X^\top(\boldsymbol\mu-\y),
+$$ {#eq-poisson-gradient}
+gdzie $\boldsymbol\mu$ jest wektorem prognoz $\mu_i$. Przyrównując
+gradient do zera, otrzymujemy układ
+$$
+\X^\top(\y-\boldsymbol\mu)=\mathbf 0.
+$$ {#eq-poisson-rownania}
+Układ tej postaci pojawia się po raz trzeci. W regresji liniowej były to
+równania normalne ([-@eq-rownania-normalne]),
+$\X^\top(\y-\X\bbeta)=\mathbf 0$, a w regresji logistycznej układ
+$\X^\top(\y-\boldsymbol q)=\mathbf 0$. Za każdym razem wektor różnic
+między obserwacjami a prognozami ma być ortogonalny do kolumn macierzy
+projektowej. Modele różnią się tym, jak z $s_i$ powstaje prognoza: jest
+nią samo $s_i$, $\sigma(s_i)$ albo $e^{s_i}$. Trzy modele zestawia
+sekcja [-@sec-glm-schemat], a przyczynę tej zgodności podaje rozszerzenie
+[-@sec-glm-rodzina-wykladnicza].
+
+Prognozy $\mu_i=e^{\tilde\x_i^\top\bbeta}$ zależą od parametrów
+nieliniowo, więc układ ([-@eq-poisson-rownania]) nie ma rozwiązania
+w postaci zamkniętego wzoru. Minimum szukamy iteracyjnie.
+
+Druga pochodna straty $i$-tej obserwacji względem $s_i$ wynosi
+$e^{s_i}=\mu_i$, więc
+$$
+\nabla^2J(\bbeta)=\frac1n\X^\top W\X,
+\qquad W=\operatorname{diag}(\mu_i).
+$$ {#eq-poisson-hesjan}
+Na przekątnej $W$ stoi wariancja rozkładu Poissona o średniej $\mu_i$,
+czyli wariancja wyniku obliczona w modelu. W regresji logistycznej w tym
+miejscu stało $q_i(1-q_i)$, wariancja rozkładu Bernoulliego. Dla każdego
+wektora $v$
+$$
+v^\top\X^\top W\X v=\sum_{i=1}^n\mu_i(\tilde\x_i^\top v)^2\ge0,
+$$
+więc strata jest wypukła i każde jej minimum lokalne jest globalne.
+Wagi $\mu_i$ są dodatnie. Jeśli $\X$ ma pełny rząd kolumnowy, to dla
+$v\ne\mathbf 0$ suma jest dodatnia, strata jest ściśle wypukła i ma co
+najwyżej jedno minimum.
+
+Sprawdźmy wzory ([-@eq-poisson-strata]) i ([-@eq-poisson-gradient]) na
+modelu z tabeli [-@tbl-bikeshare-mnozniki]. Obliczamy stratę i gradient
+w dwóch punktach: dla modelu z samym wyrazem wolnym $\beta_0=\log\bar y$,
+który każdej godzinie przypisuje średnią z części uczącej, i dla
+współczynników zwróconych przez `statsmodels`.
+
+```{python}
+#| label: poisson-strata-gradient
+X, y = pois.model.exog, pois.model.endog
+n, d = X.shape
+
+def strata(beta):
+    s = X @ beta
+    return np.mean(np.exp(s) - y * s)
+
+def gradient(beta):
+    return X.T @ (np.exp(X @ beta) - y) / n
+
+beta_stala = np.r_[np.log(y.mean()), np.zeros(d - 1)]
+punkty = {'sam wyraz wolny': beta_stala,
+          'współczynniki ze statsmodels': pois.params.values}
+tabela(pd.DataFrame({
+    'punkt': list(punkty),
+    'strata J': [f'{strata(b):.1f}' for b in punkty.values()],
+    'największa składowa gradientu (moduł)':
+        [f'{np.abs(gradient(b)).max():.1e}' for b in punkty.values()]}))
+```
+
+Dla współczynników ze `statsmodels` gradient jest zerem z dokładnością
+do błędów zaokrągleń, a strata jest mniejsza niż dla samego wyrazu
+wolnego. Program wyznacza współczynniki metodą Newtona, która korzysta
+z gradientu i hesjanu; zbieżność następuje tu po kilku krokach.
+Algorytm opisuje rozszerzenie [-@sec-glm-irls].
+
+Wartości $J$ są ujemne, bo pominęliśmy składnik $\log y_i!$. Sama
+wartość $J$ nie ma więc interpretacji, znaczenie mają różnice między
+modelami. Miarę dopasowania z naturalnym zerem wprowadzimy niżej.
+
+### Suma prognoz i suma obserwacji
+
+Pierwsza kolumna $\X$ składa się z jedynek, więc pierwsze równanie
+układu ([-@eq-poisson-rownania]) ma postać
+$$
+\sum_{i=1}^n\widehat\mu_i=\sum_{i=1}^n y_i .
+$$
+W dopasowanym modelu suma prognoz jest równa sumie obserwacji. W części
+uczącej obie wynoszą $930\,175$ wypożyczeń, czyli średnio $143{,}8$ na
+godzinę. Kolumna wskaźnikowa kategorii ma jedynki tylko w wierszach tej
+kategorii, więc jej równanie mówi to samo o sumach w obrębie kategorii.
+Model odtwarza zatem średnią liczbę wypożyczeń w godzinach z opadami,
+w każdej godzinie doby i w każdym miesiącu; dla poziomów odniesienia
+równość wynika z pozostałych przez odejmowanie. Równanie kolumny cechy
+liczbowej, takiej jak `temp`, wymaga równości sum obserwacji i prognoz
+ważonych wartościami tej cechy.
+
+Model liniowy dla $Y$ spełnia te same równości, bo jego reszty są
+ortogonalne do kolumn $\X$ ([-@eq-reszty-prostopadle]). Regresja
+logarytmu spełnia je dla logarytmów: odtwarza w każdej kategorii średnią
+wartości $\log y_i$. Po odwróceniu logarytmu równości już nie ma,
+a nierówność z sekcji [-@sec-poisson-liczba-zdarzen] każe oczekiwać
+średnich prognoz za niskich.
+
+```{python}
+#| label: tbl-poisson-srednie-grup
+#| tbl-cap: "Średnia liczba wypożyczeń i średnie prognoz w grupach godzin, część ucząca. Trzy ostatnie wiersze dotyczą godziny $8$."
+prognozy = pd.DataFrame({'obserwowana': ucz.bikers,
+                         'Poisson': pois.fittedvalues,
+                         'regresja logarytmu': np.exp(ols_log.fittedvalues)})
+grupy = {'pogodnie': ucz.pogoda == 'pogodnie',
+         'pochmurno': ucz.pogoda == 'pochmurno',
+         'opady': ucz.pogoda == 'opady',
+         'godzina 8': ucz.hr == 8,
+         'godzina 8, dni robocze': (ucz.hr == 8) & (ucz.workingday == 1),
+         'godzina 8, dni wolne': (ucz.hr == 8) & (ucz.workingday == 0)}
+wiersze = [{'grupa': nazwa, 'liczba godzin': maska.sum(),
+            **prognozy[maska].mean()} for nazwa, maska in grupy.items()]
+tabela(pd.DataFrame(wiersze), floatfmt='.1f')
+
+# Regresja logarytmu nie zaniża średniej w każdej grupie: godzina 9.
+godzina_9 = prognozy[ucz.hr == 9].mean()
+assert godzina_9['regresja logarytmu'] > godzina_9['obserwowana']
+```
+
+W czterech pierwszych wierszach średnia prognoz modelu Poissona zgadza
+się z obserwowaną. Regresja logarytmu zaniża średnią o $8\%$ dla godzin
+pogodnych, o $10\%$ dla pochmurnych i o $21\%$ dla godzin z opadami.
+Zaniżenie nie jest jednak gwarantowane w każdej grupie, bo nierówność
+dotyczy średnich warunkowych, a nie średnich prognoz dopasowanego
+modelu: dla godziny $9$ średnia prognoz regresji logarytmu jest
+o $0{,}5\%$ wyższa od obserwowanej.
+
+Dwa ostatnie wiersze dotyczą grup, które nie mają w modelu własnych
+kolumn: model zawiera kolumnę godziny $8$ i kolumnę dnia roboczego, ale
+nie zawiera ich iloczynu. Równania niczego o tych grupach nie mówią.
+Model przewiduje o godzinie $8$ średnio $268$ wypożyczeń w dni robocze
+i $267$ w dni wolne, a średnie obserwowane to $350$ i $79$. Zgodność sum
+w grupach, które model rozróżnia, nie świadczy więc o trafnej postaci
+średniej. Wszystkie te równości dotyczą ponadto próby uczącej i nie
+przenoszą się na nowe dane (por. punkt c) zadania
+[-@exr-logistyczna-stala]).
+
+### Istnienie minimum
+
+Wypukłość nie zapewnia, że minimum istnieje. Przypuśćmy, że w pewnej
+kategorii wszystkie obserwacje są zerami. Równanie jej kolumny wymaga,
+by suma prognoz w tej kategorii była zerem, a każda prognoza $e^{s_i}$
+jest dodatnia. Strata maleje wtedy, gdy współczynnik tej kategorii dąży
+do $-\infty$, i nie osiąga minimum. Jest to odpowiednik separacji
+z sekcji [-@sec-logistyczna-separacja]. Program nie musi tego
+zasygnalizować: `statsmodels` zgłasza w takiej sytuacji zbieżność
+i zwraca duży ujemny współczynnik, którego wartość zależy od tolerancji.
+
+Gdy wszystkie $y_i$ są dodatnie, jak w zbiorze *Bikeshare*, a $\X$ ma
+pełny rząd kolumnowy, minimum istnieje. Składnik $e^{s_i}-y_is_i$ rośnie
+wtedy bez ograniczeń zarówno dla $s_i\to\infty$, jak i dla
+$s_i\to-\infty$, więc strata rośnie bez ograniczeń wzdłuż każdego
+kierunku w przestrzeni współczynników, a funkcja wypukła o tej własności
+osiąga minimum.
+
+Karę kwadratową dodaje się do $J$ tak samo jak
+w ([-@eq-logistyczna-kara]). Jeśli $\lambda>0$ i nie wszystkie
+obserwacje są zerami, zadanie z karą ma skończone, jednoznaczne
+rozwiązanie, także gdy w pewnej kategorii nie ma zdarzeń. W tym rozdziale
+z kary nie korzystamy.
+
+### Dewiancja {#sec-poisson-dewiancja}
+
+W regresji liniowej dopasowanie mierzyła suma kwadratów reszt. W regresji
+Poissona tę rolę pełni **dewiancja**
+$$
+D(\bbeta)=2\sum_{i=1}^n\Bigl[y_i\log\frac{y_i}{\mu_i}-(y_i-\mu_i)\Bigr],
+$$ {#eq-poisson-dewiancja}
+w której dla $y_i=0$ przyjmujemy $y_i\log(y_i/\mu_i)=0$. Po rozpisaniu
+logarytmu ilorazu
+$$
+D(\bbeta)=2nJ(\bbeta)+2\sum_{i=1}^n\bigl(y_i\log y_i-y_i\bigr).
+$$
+Drugi składnik zależy tylko od danych, więc minimalizacja dewiancji
+i minimalizacja $J$ dają te same współczynniki.
+
+Każdy składnik sumy ([-@eq-poisson-dewiancja]) jest nieujemny i równy
+zeru tylko dla $\mu_i=y_i$. Dla $y_i>0$ wynika to z nierówności
+$\log x\le x-1$ zastosowanej do $x=\mu_i/y_i$: daje ona
+$y_i\log(\mu_i/y_i)\le\mu_i-y_i$. Dla $y_i=0$ składnik jest równy
+$\mu_i$. Dewiancja jest więc nieujemna, równa zeru tylko wtedy, gdy każda
+prognoza pokrywa się z obserwacją, a metoda największej wiarygodności
+wybiera współczynniki o najmniejszej dewiancji. W tych trzech punktach
+zachowuje się jak suma kwadratów reszt w metodzie najmniejszych
+kwadratów.
+
+Różni się od niej tym, jak waży błędy. Dla prognozy $\mu$ bliskiej
+obserwacji $y$ składnik dewiancji wynosi w przybliżeniu
+$$
+\frac{(y-\mu)^2}{\mu},
+$$
+czyli kwadrat błędu podzielony przez wariancję, którą model przypisuje
+wynikowi o średniej $\mu$. Obserwacja $y=10$ przy prognozie $\mu=5$
+wnosi do dewiancji $3{,}86$, a obserwacja $y=110$ przy prognozie
+$\mu=105$ wnosi $0{,}23$. W sumie kwadratów reszt oba błędy liczą się
+jednakowo, po $25$. Dewiancja ocenia błąd w stosunku do rozrzutu, którego
+rozkład Poissona każe się spodziewać przy danej średniej: pięć
+wypożyczeń to dużo przy średniej $5$ i mało przy średniej $105$.
+
+```{python}
+#| label: tbl-poisson-dewiancja
+#| tbl-cap: "Dewiancja modelu z samym wyrazem wolnym i modelu regresji Poissona, część ucząca."
+from scipy.special import xlogy
+
+def dewiancja(y, mu):
+    return 2 * np.sum(xlogy(y, y / mu) - (y - mu))
+
+mu_stala = np.full(n, y.mean())
+mu_model = pois.fittedvalues.values
+assert np.isclose(dewiancja(y, mu_model), pois.deviance)
+tabela(pd.DataFrame({
+    'model': ['sam wyraz wolny', 'regresja Poissona'],
+    'liczba współczynników': [1, d],
+    'dewiancja': [dewiancja(y, mu_stala), dewiancja(y, mu_model)],
+    'średnia dewiancja': [dewiancja(y, mu_stala) / n,
+                          dewiancja(y, mu_model) / n]}), floatfmt='.1f')
+```
+
+Cechy zmniejszają dewiancję w części uczącej z $782\,884$ do $162\,566$,
+czyli ze $121{,}0$ do $25{,}1$ na obserwację. Tak jak RSS, dewiancja
+obliczona na próbie uczącej nie rośnie po dodaniu cechy, więc do
+porównywania modeli o różnej liczbie cech potrzebne są nowe dane albo
+poprawka na liczbę parametrów. W analizie danych użyjemy **średniej
+dewiancji** $D/n$ na odłożonych dniach jako drugiej, obok RMSE, miary
+jakości prognoz. W bibliotece scikit-learn oblicza ją funkcja
+`mean_poisson_deviance`.
+
+Maksimum logarytmu wiarygodności wynosi
+$\ell(\widehat{\bbeta})=-nJ(\widehat{\bbeta})-\sum_i\log y_i!$. Kryterium
+AIC z sekcji [-@sec-kryteria-selekcji] ma więc dla modelu Poissona
+z $d$ współczynnikami postać
+$2nJ(\widehat{\bbeta})+2\sum_i\log y_i!+2d$. Modele Poissona dopasowane
+do tych samych danych można porównywać wielkością
+$D(\widehat{\bbeta})+2d$, która różni się od AIC o składnik zależny tylko
+od danych. AIC korzysta z całej wiarygodności, a więc także z założenia
+o rozkładzie wyniku wokół średniej.
+
+::: {.callout-tip}
+## Obliczenia numeryczne
+Dla $y_i=0$ wyrażenie `y * np.log(y / mu)` daje $0\cdot(-\infty)$, czyli
+`nan`. Funkcja `scipy.special.xlogy(y, y / mu)` zwraca w tym przypadku
+zero, zgodnie z umową przyjętą we wzorze ([-@eq-poisson-dewiancja]).
+
+Dewiancja wymaga prognoz ściśle dodatnich. Dla $y>0$ i prognozy dążącej
+do zera składnik dewiancji rośnie bez ograniczeń: przy $y=1$ wynosi
+$11{,}8$ dla $\mu=10^{-3}$ i $25{,}6$ dla $\mu=10^{-6}$. Prognozy modelu
+Poissona są dodatnie zawsze. Prognozy modelu liniowego bywają ujemne
+i `mean_poisson_deviance` zgłasza dla nich błąd. Żeby obliczyć dewiancję
+takiego modelu, trzeba najpierw zastąpić prognozy niedodatnie dodatnim
+progiem, a wynik zależy od wyboru progu. Wrócimy do tego w sekcji
+[-@sec-poisson-bikeshare].
+:::
+
+## Ekspozycja i offset {#sec-poisson-offset}
+
+W zbiorze *Bikeshare* każdy wiersz obejmuje jedną godzinę, więc liczby
+wypożyczeń z różnych wierszy dotyczą okresów tej samej długości. W wielu
+danych o liczbie zdarzeń tak nie jest. Wystąpienia słowa liczymy we
+fragmentach tekstu różnej długości, wypadki na odcinkach drogi o różnej
+długości, zachorowania w powiatach o różnej liczbie mieszkańców, awarie
+w maszynach, które pracowały przez różną liczbę godzin. Wielkość, do
+której odnosimy liczbę zdarzeń, czyli długość tekstu, długość odcinka,
+liczbę mieszkańców albo czas pracy, nazywamy **ekspozycją** i oznaczamy
+$t_i>0$.
+
+Liczb zdarzeń przy różnych ekspozycjach nie można porównywać wprost.
+Dziewięć wystąpień słowa w tekście o $2000$ słów to $4{,}5$ na tysiąc
+słów, a pięć wystąpień w tekście o $500$ słowach to $10$ na tysiąc.
+Pytanie dotyczy liczby zdarzeń na jednostkę ekspozycji. Nazwiemy ją
+**intensywnością**.
+
+Przyjmijmy, że przy ustalonych cechach średnia liczba zdarzeń jest
+proporcjonalna do ekspozycji:
+$$
+\mu_i=t_i\,e^{s_i},\qquad s_i=\tilde\x_i^\top\bbeta .
+$$
+Założenie zgadza się z opisem rozkładu Poissona z sekcji
+[-@sec-poisson-model]: w tekście dwa razy dłuższym jest dwa razy więcej
+miejsc, w których słowo może paść, więc średnia liczba wystąpień jest
+dwa razy większa. Czynnik $e^{s_i}$ jest intensywnością przy cechach
+$\x_i$, czyli średnią liczbą zdarzeń przy ekspozycji równej $1$. Po
+zlogarytmowaniu
+$$
+\log\mu_i=\log t_i+\beta_0+\sum_{j=1}^p\beta_jx_{ij}.
+$$ {#eq-poisson-offset}
+Od modelu ([-@eq-model-poissona]) równanie różni się składnikiem
+$\log t_i$. Jest on znany przed dopasowaniem, a jego współczynnik jest
+ustalony na $1$ i nie podlega szacowaniu. Taki składnik funkcji liniowej
+nazywamy **offsetem**.
+
+Mnożnik $e^{\beta_j\Delta}$ dotyczy teraz intensywności, a więc także
+średniej przy ustalonej ekspozycji. Zmiana jednostki ekspozycji, na
+przykład ze słów na tysiące słów, dodaje do każdego $\log t_i$ tę samą
+stałą. Zmienia się wtedy tylko wyraz wolny, tutaj o $\log1000$,
+a pozostałe współczynniki zostają bez zmian.
+
+Dopasowanie przebiega jak w sekcji [-@sec-poisson-dopasowanie]. Strata
+$i$-tej obserwacji wynosi
+$$
+\mu_i-y_i\log\mu_i=t_ie^{s_i}-y_is_i-y_i\log t_i ,
+$$
+a ostatni składnik nie zależy od parametrów. Pochodna względem $s_i$ to
+nadal $\mu_i-y_i$, a druga pochodna $\mu_i$. Gradient
+([-@eq-poisson-gradient]), układ równań ([-@eq-poisson-rownania])
+i hesjan ([-@eq-poisson-hesjan]) zachowują więc postać; inny jest tylko
+wzór, z którego obliczamy $\mu_i$.
+
+Weźmy siedem fragmentów tekstów dwóch autorów i liczbę wystąpień
+wybranego słowa w każdym z nich.
+
+| fragment | autor | długość $t_i$ (tys. słów) | liczba wystąpień $y_i$ | $y_i/t_i$ |
+|:-:|:-:|:-:|:-:|:-:|
+| 1 | A | $2{,}0$ | $9$ | $4{,}50$ |
+| 2 | A | $0{,}5$ | $1$ | $2{,}00$ |
+| 3 | A | $1{,}5$ | $8$ | $5{,}33$ |
+| 4 | B | $1{,}0$ | $2$ | $2{,}00$ |
+| 5 | B | $3{,}0$ | $8$ | $2{,}67$ |
+| 6 | B | $0{,}4$ | $2$ | $5{,}00$ |
+| 7 | B | $1{,}6$ | $3$ | $1{,}88$ |
+
+: Liczba wystąpień słowa we fragmentach tekstów dwóch autorów. {#tbl-offset-fragmenty}
+
+Jedyną cechą jest wskaźnik autora: $b_i=1$ dla autora B i $b_i=0$ dla
+autora A, więc $\log\mu_i=\log t_i+\beta_0+\beta_1b_i$. Równania
+([-@eq-poisson-rownania]) dla kolumny jedynek i kolumny wskaźnika mówią,
+jak w sekcji [-@sec-poisson-dopasowanie], że suma prognoz ma być równa
+sumie obserwacji u każdego z autorów. Dla autora A prognozy wynoszą
+$t_ie^{\beta_0}$, stąd
+$$
+e^{\widehat\beta_0}\sum_{i\in A}t_i=\sum_{i\in A}y_i,
+\qquad
+e^{\widehat\beta_0}=\frac{9+1+8}{2{,}0+0{,}5+1{,}5}=\frac{18}{4}=4{,}5 .
+$$
+Tak samo $e^{\widehat\beta_0+\widehat\beta_1}=15/6=2{,}5$ dla autora B.
+Oszacowaniem intensywności jest iloraz sumy zdarzeń i sumy ekspozycji:
+model traktuje fragmenty jednego autora jak jeden tekst. Mnożnik
+$e^{\widehat\beta_1}=2{,}5/4{,}5\approx0{,}56$ znaczy, że autor B używa
+tego słowa o $44\%$ rzadziej niż autor A.
+
+```{python}
+#| label: tbl-offset-dopasowanie
+#| tbl-cap: "Intensywność słowa u dwóch autorów (na tysiąc słów): iloraz sum, oszacowanie z regresji Poissona z offsetem i średnia ilorazów $y_i/t_i$."
+fragmenty = pd.DataFrame({'autor': list('AAABBBB'),
+                          't': [2.0, 0.5, 1.5, 1.0, 3.0, 0.4, 1.6],
+                          'y': [9, 1, 8, 2, 8, 2, 3]})
+z_offsetem = smf.glm('y ~ autor', data=fragmenty,
+                     family=sm.families.Poisson(),
+                     offset=np.log(fragmenty.t)).fit()
+assert z_offsetem.converged
+b0, b1 = z_offsetem.params
+sumy = fragmenty.groupby('autor')[['y', 't']].sum()
+tabela(pd.DataFrame({
+    'autor': ['A', 'B'],
+    'suma zdarzeń': sumy.y.values,
+    'suma ekspozycji': sumy.t.values,
+    'iloraz sum': (sumy.y / sumy.t).values,
+    'regresja Poissona z offsetem': [np.exp(b0), np.exp(b0 + b1)],
+    'średnia ilorazów': (fragmenty.y / fragmenty.t)
+                        .groupby(fragmenty.autor).mean().values}),
+       floatfmt='.2f')
+```
+
+Oszacowania z modelu pokrywają się z ilorazami sum. Średnie ilorazów
+$y_i/t_i$ są inne: $3{,}94$ i $2{,}89$. Takie wartości dałaby metoda
+najmniejszych kwadratów zastosowana do ilorazów $y_i/t_i$ ze wskaźnikiem
+autora. Każdy fragment ma w niej tę samą wagę, a iloraz obliczony
+z krótkiego fragmentu jest mniej dokładny. W modelu Poissona
+$$
+\Var\Bigl(\frac{Y_i}{t_i}\Bigr)=\frac{\mu_i}{t_i^2}=\frac{e^{s_i}}{t_i},
+$$
+czyli wariancja ilorazu jest odwrotnie proporcjonalna do ekspozycji. We
+fragmencie $6$, o $400$ słowach, jedno wystąpienie więcej zmienia iloraz
+o $2{,}5$, a we fragmencie $5$, o $3000$ słów, o $0{,}33$.
+
+Jest to heteroskedastyczność o znanej postaci, więc ilorazy można
+ważyć, jak w ramce o ważonej metodzie najmniejszych kwadratów w sekcji
+[-@sec-heteroskedastycznosc]. Wagi proporcjonalne do $t_i$ dają
+w modelu z samym wskaźnikiem autora średnią ważoną
+$$
+\frac{\sum_i t_i\,(y_i/t_i)}{\sum_i t_i}=\frac{\sum_i y_i}{\sum_i t_i},
+$$
+czyli ten sam iloraz sum. Przy innych cechach oba podejścia dają różne
+wyniki. Model liniowy dla ilorazów dodaje poprawki i może przewidzieć
+intensywność ujemną, jak w sekcji [-@sec-poisson-liczba-zdarzen].
+Logarytmu ilorazu nie da się z kolei obliczyć dla obserwacji bez
+zdarzeń, a przy krótkich ekspozycjach jest ich dużo.
+
+Zamiast ustalać współczynnik przy $\log t_i$, można go oszacować,
+dodając $\log t_i$ do cech:
+$$
+\log\mu_i=\gamma\log t_i+s_i,\qquad\text{czyli}\qquad
+\mu_i=t_i^{\gamma}e^{s_i}.
+$$
+Offset odpowiada wartości $\gamma=1$. Przy $\gamma\ne1$ średnia nie jest
+proporcjonalna do ekspozycji i $e^{s_i}$ nie jest już intensywnością:
+podwojenie ekspozycji mnoży średnią przez $2^\gamma$. Offsetu używamy,
+gdy proporcjonalność wynika ze sposobu powstania danych, jak przy
+długości tekstu albo czasie obserwacji. Gdy nie jest oczywista, na
+przykład gdy ekspozycją odcinka drogi ma być natężenie ruchu, można
+oszacować $\gamma$ i porównać oszacowanie z jedynką.
+
+W `statsmodels` offset podajemy argumentem `offset=np.log(t)` albo
+`exposure=t`; w drugim przypadku logarytm oblicza program. Metoda
+`predict` wymaga ekspozycji nowych obserwacji w tym samym argumencie.
+Gdy jej nie podamy, przyjmuje $t=1$ i zwraca intensywność.
+
+W zbiorze *Bikeshare* ekspozycją każdej obserwacji jest jedna godzina,
+więc $\log t_i=0$ i model ma postać ([-@eq-model-poissona]). W dalszej
+części rozdziału offset nie występuje.
+
+## Uogólniony model liniowy {#sec-glm-schemat}
+
+Regresję logistyczną i regresję Poissona zbudowaliśmy tak samo: rozkład
+wyniku przy ustalonych cechach, przekształcenie jego średniej równe
+funkcji liniowej cech i współczynniki wyznaczone metodą największej
+wiarygodności. Regresja liniowa mieści się w tym opisie, jeśli błąd ma
+rozkład normalny. Wtedy
+$Y\mid\X=\x\sim\Nrozk(s_{\bbeta}(\x),\sigma^2)$, a metoda największej
+wiarygodności daje estymator OLS (ramka „Przypomnienie: metoda
+największej wiarygodności” w sekcji [-@sec-logistyczna-wiarygodnosc]).
+
+@tbl-glm-trzy-modele zestawia trzy modele. W każdej kolumnie $\mu$
+oznacza średnią wyniku przy ustalonych cechach, a $s$ wartość funkcji
+liniowej cech. W modelu logistycznym średnią jest prawdopodobieństwo,
+które w rozdziale [-@sec-regresja-logistyczna] oznaczaliśmy $q$.
+
+| | regresja liniowa | regresja logistyczna | regresja Poissona |
+|:-----------------------------|:--------------:|:--------------------------:|:-----------------:|
+| rozkład wyniku | $\Nrozk(\mu,\sigma^2)$ | $\operatorname{Bernoulli}(\mu)$ | $\operatorname{Poisson}(\mu)$ |
+| zakres średniej $\mu$ | $\R$ | $(0,1)$ | $(0,\infty)$ |
+| przekształcenie średniej równe $s$ | $\mu$ | $\log\dfrac{\mu}{1-\mu}$ | $\log\mu$ |
+| średnia jako funkcja $s$ | $s$ | $\dfrac{1}{1+e^{-s}}$ | $e^{s}$ |
+| wariancja wyniku | $\sigma^2$ | $\mu(1-\mu)$ | $\mu$ |
+| strata | $\tfrac12(y-\mu)^2$ | $-y\log\mu-(1-y)\log(1-\mu)$ | $\mu-y\log\mu$ |
+| pochodna straty względem $s$ | $\mu-y$ | $\mu-y$ | $\mu-y$ |
+| druga pochodna straty względem $s$ | $1$ | $\mu(1-\mu)$ | $\mu$ |
+
+: Regresja liniowa, logistyczna i Poissona w jednym układzie. Strata dotyczy jednej obserwacji; pochodne obliczamy przy ustalonym $y$. {#tbl-glm-trzy-modele}
+
+Strata w każdej kolumnie jest ujemnym logarytmem prawdopodobieństwa
+obserwacji (w pierwszej kolumnie: gęstości) po pominięciu składników,
+które nie zależą od $\bbeta$. W pierwszej kolumnie pomnożyliśmy ją
+ponadto przez $\sigma^2$, co nie zmienia punktu minimum. Dwa ostatnie
+wiersze powtarzają rachunki z sekcji [-@sec-mnk],
+[-@sec-logistyczna-wiarygodnosc] i [-@sec-poisson-dopasowanie]. Ponieważ
+$s_i=\tilde\x_i^\top\bbeta$, średnia strata $J$ ma w każdym z trzech
+modeli gradient i hesjan
+$$
+\nabla J(\bbeta)=\frac1n\X^\top(\boldsymbol\mu-\y),
+\qquad
+\nabla^2J(\bbeta)=\frac1n\X^\top W\X,
+$$ {#eq-glm-gradient-hesjan}
+gdzie $W$ jest macierzą diagonalną z wartościami z ostatniego wiersza
+tabeli. W regresji liniowej $W$ jest macierzą jednostkową, a warunek
+$\nabla J(\bbeta)=\mathbf 0$ to równania normalne
+([-@eq-rownania-normalne]). Ostatni wiersz tabeli powtarza wiersz
+wariancji, w pierwszej kolumnie po podzieleniu przez $\sigma^2$.
+
+### Trzy składniki modelu
+
+Wspólny schemat opisali @nelder1972 i nazwali go **uogólnionym modelem
+liniowym** (ang. *generalized linear model*, GLM). Model ma trzy
+składniki:
+
+1. rozkład wyniku przy ustalonych cechach, wybrany z ustalonej rodziny,
+   w której rozkład wyznaczają średnia $\mu$ i co najwyżej jeden
+   dodatkowy parametr, wspólny dla wszystkich obserwacji, jak $\sigma^2$
+   w rozkładzie normalnym;
+2. funkcję liniową cech $s_{\bbeta}(\x)=\beta_0+\sum_{j=1}^p\beta_jx_j$;
+3. **funkcję łączącą** (ang. *link function*) $g$, ściśle monotoniczną
+   i różniczkowalną, która wiąże średnią z funkcją liniową.
+
+Model zakłada, że $\E[Y\mid\X=\x]=\mu_{\bbeta}(\x)$, gdzie
+$$
+g(\mu_{\bbeta}(\x))=s_{\bbeta}(\x),
+\qquad\text{czyli}\qquad
+\mu_{\bbeta}(\x)=g^{-1}(s_{\bbeta}(\x)).
+$$
+W tabeli [-@tbl-glm-trzy-modele] funkcjami łączącymi są identyczność,
+logit i logarytm, a wiersz „średnia jako funkcja $s$” podaje funkcje do
+nich odwrotne. Wszystkie trzy są rosnące. Definicja dopuszcza też funkcje
+malejące, na przykład $g(\mu)=1/\mu$ dla dodatniej średniej.
+
+U Neldera i Wedderburna rozkład pochodzi z rodziny wykładniczej, do
+której należą między innymi rozkłady normalny, Bernoulliego, dwumianowy,
+Poissona i gamma; jej definicję podaje rozszerzenie
+[-@sec-glm-rodzina-wykladnicza].
+W literaturze o GLM funkcję liniową cech nazywa się predyktorem liniowym
+i oznacza $\eta$. W tej książce $\eta$ jest prawdopodobieństwem
+warunkowym $\Prob(Y=1\mid\X=\x)$, więc zostajemy przy $s$.
+
+Regresja liniowa jest w tym schemacie modelem z rozkładem normalnym. To
+założenie mocniejsze niż te z rozdziału [-@sec-regresja-liniowa]: metoda
+najmniejszych kwadratów nie wymaga żadnego rozkładu, a twierdzenie
+[-@thm-mnk-momenty] korzysta tylko z (Z1) i (Z2).
+
+### Kanoniczna funkcja łącząca
+
+Przedostatni wiersz tabeli [-@tbl-glm-trzy-modele] jest taki sam we
+wszystkich kolumnach. Nie wynika to z trzech składników modelu, tylko
+z tego, jak funkcje łączące z tabeli pasują do rozkładów. Obliczmy
+pochodną straty względem $s$ w dwóch krokach. Względem średniej straty
+z tabeli mają pochodne
+$$
+\mu-y,\qquad\frac{\mu-y}{\mu(1-\mu)},\qquad\frac{\mu-y}{\mu},
+$$
+czyli za każdym razem $(\mu-y)/V(\mu)$, gdzie $V(\mu)$ jest równe
+kolejno $1$, $\mu(1-\mu)$ i $\mu$. Funkcję $V$ nazywamy **funkcją
+wariancji**: wynik o średniej $\mu$ ma wariancję $V(\mu)$, a w rozkładzie
+normalnym $\sigma^2V(\mu)$. Średnia ma z kolei względem $s$ pochodne
+$$
+\frac{d}{ds}\,s=1,\qquad
+\frac{d}{ds}\,\frac{1}{1+e^{-s}}=\mu(1-\mu),\qquad
+\frac{d}{ds}\,e^{s}=\mu,
+$$
+czyli $d\mu/ds=V(\mu)$. Pochodna złożenia wynosi więc
+$$
+\frac{\mu-y}{V(\mu)}\cdot\frac{d\mu}{ds}=\mu-y.
+$$
+Błąd prognozy jest dzielony przez wariancję i mnożony przez pochodną
+średniej, a przy funkcjach łączących z tabeli oba czynniki się znoszą.
+Funkcję łączącą, przy której $d\mu/ds=V(\mu)$, nazywa się **kanoniczną**
+dla danego rozkładu. Druga pochodna straty względem $s$ jest wtedy równa
+$d\mu/ds=V(\mu)$, stąd zgodność ostatniego wiersza tabeli z wierszem
+wariancji. Funkcja wariancji jest dodatnia, więc strata jest wypukłą
+funkcją $s$, a średnia strata wypukłą funkcją $\bbeta$.
+
+Przy innej funkcji łączącej czynniki się nie znoszą. Model probitowy
+z sekcji [-@sec-model-logistyczny] ma rozkład Bernoulliego i funkcję
+łączącą $\Phi^{-1}$, gdzie $\Phi$ jest dystrybuantą rozkładu
+$\Nrozk(0,1)$, a $\varphi$ jego gęstością. Wtedy $\mu=\Phi(s)$,
+$d\mu/ds=\varphi(s)$ i pochodna straty względem $s$ wynosi
+$$
+\frac{\varphi(s)}{\mu(1-\mu)}\,(\mu-y).
+$$
+Czynnik przed nawiasem zależy od $s$: jest równy $1{,}60$ dla $s=0$
+i $2{,}43$ dla $s=2$. Układ równań na współczynniki ma postać
+$\X^\top D(\y-\boldsymbol\mu)=\mathbf 0$, gdzie $D$ jest macierzą
+diagonalną tych czynników, zależną od $\bbeta$. Równanie wyrazu wolnego,
+$\sum_id_i(y_i-\mu_i)=0$, nie wymaga już, by suma prognoz była równa
+sumie obserwacji (sekcja [-@sec-poisson-dopasowanie]). Model probitowy
+pozostaje uogólnionym modelem liniowym i dopasowuje się go metodą
+największej wiarygodności.
+
+### Co wyznacza funkcja łącząca, a co rozkład
+
+Od funkcji łączącej zależy odczyt współczynników. Mnożnik
+$e^{\beta_j\Delta}$ w sekcji [-@sec-poisson-model] wyprowadziliśmy
+z samej równości $\log\mu_{\bbeta}(\x)=s_{\bbeta}(\x)$, bez rozkładu
+Poissona. W każdym modelu z logarytmiczną funkcją łączącą współczynniki
+są więc logarytmami mnożników średniej. Przy logicie mnożniki dotyczą
+szansy, a przy identyczności współczynnik jest przyrostem średniej.
+
+Funkcja łącząca ustala też, co znaczy model bez interakcji: wkłady cech
+dodają się na skali $g(\mu)$, czyli przy logarytmie mnożą się średnie,
+a przy logicie szanse. Na tej skali model jest liniowy względem
+parametrów. Cechy jakościowe, interakcje i wielomiany wprowadzamy więc
+jak w sekcjach [-@sec-cechy-jakosciowe]
+i [-@sec-interakcje-nieliniowosc], a karę jak w sekcji
+[-@sec-logistyczna-separacja].
+
+Od rozkładu zależy strata, a przez nią to, jak liczą się błędy prognozy.
+W regresji liniowej każdy błąd waży tyle samo, a w regresji Poissona
+liczy się w stosunku do wariancji $\mu$ (sekcja
+[-@sec-poisson-dewiancja]). Od rozkładu zależą też prawdopodobieństwa
+i kwantyle, które model przypisuje wynikowi o danej średniej.
+
+Rozkład i funkcję łączącą wybiera się osobno i nie musi to być para
+kanoniczna. Dla dodatniego wyniku ciągłego, na przykład kosztu albo
+czasu trwania, stosuje się rozkład gamma, w którym odchylenie
+standardowe jest proporcjonalne do średniej, z logarytmem jako funkcją
+łączącą. Średnia jest wtedy dodatnia, a współczynniki są logarytmami jej
+mnożników, jak w regresji Poissona.
+
+Funkcja łącząca przekształca średnią, a nie wynik:
+$g(\E[Y\mid\X=\x])$ i $\E[g(Y)\mid\X=\x]$ to różne wielkości. Regresja
+logarytmu z sekcji [-@sec-poisson-liczba-zdarzen] nie jest uogólnionym
+modelem liniowym z logarytmiczną funkcją łączącą. Jest modelem liniowym,
+z identycznością, dla wyniku $\log Y$. Jej prognozy po odwróceniu
+logarytmu zaniżały średnią w części uczącej o $9\%$, a model Poissona
+odtwarzał ją dokładnie (tabela [-@tbl-poisson-srednie-grup]). Wynik
+binarny nie zostawia wyboru: logit zera i jedynki nie istnieje, więc
+przekształcić można tylko średnią. To samo dotyczy logarytmu i liczby
+zdarzeń równej zeru.
+
+Dewiancję określa się dla każdego modelu ze schematu jako podwojoną
+różnicę między logarytmem wiarygodności przy prognozach równych
+obserwacjom, $\mu_i=y_i$, a logarytmem wiarygodności modelu. Dla
+rozkładu Poissona daje to wzór ([-@eq-poisson-dewiancja]). Dla rozkładu
+Bernoulliego prognozy równe obserwacjom mają wiarygodność $1$, więc
+dewiancja wynosi $2nJ(\bbeta)$ ze stratą ([-@eq-logistyczna-strata]).
+Dla rozkładu normalnego o znanej wariancji dewiancją jest
+$\mathrm{RSS}/\sigma^2$.
+
+W `statsmodels` wszystkie trzy modele dopasowuje funkcja `smf.glm`
+z argumentem `family`: `Gaussian()`, `Binomial()` albo `Poisson()`
+z modułu `sm.families`. Domyślną funkcją łączącą każdej z tych rodzin
+jest ta z tabeli [-@tbl-glm-trzy-modele]. Inną podajemy argumentem
+`link`, na przykład
+`sm.families.Binomial(link=sm.families.links.Probit())`.
+
+## Analiza danych *Bikeshare* {#sec-poisson-bikeshare}
+
+### Profil godzinowy i interakcja
+
+Model z tabeli [-@tbl-bikeshare-mnozniki] mnoży średnią każdej godziny
+przez ten sam czynnik dnia roboczego, $0{,}98$. Zwolnimy go z tego
+ograniczenia, dodając interakcję godziny z rodzajem dnia:
+
+```
+bikers ~ temp + pogoda + mnth + hr * workingday
+```
+
+Do $39$ współczynników dochodzą $23$ współczynniki przy iloczynach
+wskaźnika godziny i wskaźnika dnia roboczego; razem jest ich $62$.
+@fig-bikeshare-profile zestawia oba modele z danymi uczącymi. Punkty są
+średnimi liczby wypożyczeń o kolejnych godzinach, osobno dla dni wolnych
+i roboczych, a linie łączą średnie prognoz w tych samych grupach.
+O których godzinach model bez interakcji myli się najbardziej i w którą
+stronę?
+
+```{python}
+#| label: fig-bikeshare-profile
+#| fig-cap: "Średnia liczba wypożyczeń według godziny w dni wolne i w dni robocze, część ucząca. Punkty: średnie obserwowane. Linie: średnie prognoz regresji Poissona bez interakcji i z interakcją godziny z rodzajem dnia."
+cechy_int = 'temp + pogoda + mnth + hr * workingday'
+formuly = {'bez interakcji': 'bikers ~ ' + cechy,
+           'z interakcją': 'bikers ~ ' + cechy_int}
+
+def dopasuj(rodzaj, formula, dane):
+    if rodzaj == 'liniowy':
+        return smf.ols(formula, data=dane).fit()
+    model = smf.glm(formula, data=dane,
+                    family=sm.families.Poisson()).fit()
+    assert model.converged
+    return model
+
+modele = {(rodzaj, wariant): dopasuj(rodzaj, formula, ucz)
+          for rodzaj in ['liniowy', 'Poissona']
+          for wariant, formula in formuly.items()}
+profile = (ucz.assign(bez=modele['Poissona', 'bez interakcji'].fittedvalues,
+                      z=modele['Poissona', 'z interakcją'].fittedvalues)
+           .groupby(['workingday', 'hr'], observed=True)
+           [['bikers', 'bez', 'z']].mean())
+godz = np.arange(24)
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+for ax, (dzien, tytul) in zip(axes, [(0, 'dni wolne'), (1, 'dni robocze')]):
+    p = profile.loc[dzien]
+    ax.plot(godz, p.z, color=kolory[0], label='z interakcją')
+    ax.plot(godz, p.bez, color=kolory[1], ls='--', label='bez interakcji')
+    ax.scatter(godz, p.bikers, color='black', s=18, zorder=3,
+               label='średnia obserwowana')
+    ax.set(title=tytul, xlabel='godzina', xticks=range(0, 24, 4))
+axes[0].set_ylabel('średnia liczba wypożyczeń')
+axes[0].legend()
+plt.tight_layout()
+plt.show()
+```
+
+W dni robocze ruch ma dwa szczyty, o godzinie $8$ i o $17$, a między
+$10$ a $15$ spada do $100$--$150$ wypożyczeń. W dni wolne porannego
+szczytu nie ma: ruch rośnie do południa i do godziny $16$ utrzymuje się
+blisko $280$. Model bez interakcji daje obu rodzajom dni prawie ten sam
+profil, pośredni między nimi. O godzinie $13$ przewiduje średnio $188$
+wypożyczeń w dni wolne i tyle samo w robocze, a średnie obserwowane to
+$282$ i $147$. O godzinie $2$ w nocy w dzień wolny przewiduje $18$
+wypożyczeń przy obserwowanych $41$.
+
+Linia modelu z interakcją przechodzi przez punkty dokładnie. Z kolumn
+godzin, kolumny dnia roboczego i ich iloczynów da się złożyć wskaźnik
+każdej z $48$ grup wyznaczonych przez godzinę i rodzaj dnia. Równania
+([-@eq-poisson-rownania]) wymagają więc równości sumy prognoz i sumy
+obserwacji w każdej z tych grup, tak jak w sekcji
+[-@sec-poisson-dopasowanie] wymagały jej w każdej godzinie. Zgodność na
+rysunku wynika z budowy modelu i o jego prognozach dla nowych dni nic
+nie mówi.
+
+Tę samą interakcję można dodać do modelu liniowego, ale znaczy w nim co
+innego.
+
+```{python}
+#| label: tbl-bikeshare-interakcja
+#| tbl-cap: "Dzień roboczy w modelach z interakcją, wybrane godziny, część ucząca. W modelu liniowym dzień roboczy dodaje do średniej poprawkę, w regresji Poissona mnoży średnią."
+def efekt_dnia(model, h):
+    return (model.params['workingday']
+            + model.params[f'hr[T.{h}]:workingday'])
+
+godziny = [2, 8, 13, 17, 22]
+srednie = (ucz.groupby(['hr', 'workingday'], observed=True)
+           .bikers.mean().unstack())
+tabela(pd.DataFrame({
+    'godzina': godziny,
+    'średnia w dni wolne': [srednie.loc[h, 0] for h in godziny],
+    'średnia w dni robocze': [srednie.loc[h, 1] for h in godziny],
+    'model liniowy: poprawka': [
+        efekt_dnia(modele['liniowy', 'z interakcją'], h) for h in godziny],
+    'regresja Poissona: mnożnik': [
+        np.exp(efekt_dnia(modele['Poissona', 'z interakcją'], h))
+        for h in godziny]}),
+    floatfmt=('.0f', '.1f', '.1f', '.0f', '.2f'))
+```
+
+W modelu liniowym dzień roboczy o godzinie $8$ dodaje $268$ wypożyczeń,
+tyle samo w styczniu i w lipcu. W regresji Poissona mnoży średnią przez
+$4{,}3$, więc w miesiącu o małym ruchu dodaje mało. O godzinie $2$
+w nocy mnożnik wynosi $0{,}17$, a o $13$ około $0{,}5$. Interakcja nie
+usuwa z modelu liniowego ujemnych prognoz: jest ich w części uczącej
+$659$, czyli $10{,}2\%$, bo poprawki za miesiąc i pogodę nadal się
+dodają.
+
+Współczynnik przy `workingday` opisuje teraz dzień roboczy tylko
+o godzinie $0$, która jest poziomem odniesienia; mnożnik wynosi tam
+$0{,}39$. Pozostałe mnożniki zmieniły się niewiele.
+
+```{python}
+#| label: tbl-bikeshare-mnozniki-interakcja
+#| tbl-cap: "Mnożniki średniej w regresji Poissona bez interakcji i z interakcją, część ucząca."
+nazwy = {'pogoda[T.pochmurno]': 'pochmurno (względem: pogodnie)',
+         'pogoda[T.opady]': 'opady (względem: pogodnie)',
+         'temp': 'temp, cała skala',
+         'mnth[T.Dec]': 'grudzień (względem: styczeń)'}
+tabela(pd.DataFrame({
+    'cecha': list(nazwy.values()),
+    **{wariant: np.exp(modele['Poissona', wariant].params[list(nazwy)]).values
+       for wariant in formuly}}), floatfmt='.3f')
+```
+
+W modelu z interakcją godzina pochmurna ma średnią o $6\%$ niższą niż
+godzina pogodna o tej samej porze, w tym samym miesiącu i rodzaju dnia
+i przy tej samej temperaturze, a godzina z opadami o $44\%$ niższą.
+Wzrost temperatury o $10$ stopni mnoży średnią przez
+$e^{0{,}738\cdot10/47}\approx1{,}17$.
+
+Mnożnik grudnia względem stycznia wynosi $2{,}19$: przy tej samej
+temperaturze, pogodzie, godzinie i rodzaju dnia model przewiduje
+w grudniu ponad dwa razy więcej wypożyczeń niż w styczniu, choć oba
+miesiące są zimowe. Jeśli w ciągu 2011 roku systemowi przybywało
+użytkowników, współczynniki miesięcy zawierają ten wzrost razem
+z sezonem. Dane z jednego roku nie pozwalają oddzielić jednego od
+drugiego.
+
+Interakcję uzasadnia rysunek sporządzony na części uczącej. Lista modeli
+w tym rozdziale powstała jednak wcześniej, po obliczeniach na całym
+zbiorze, a więc także na dniach, które trafiły potem do części testowej.
+Końcowa ocena nie jest zatem niezależna od wyboru interakcji i inne
+ziarno podziału tego nie zmieni (sekcja [-@sec-selekcja-ocena]).
+
+### Porównanie modeli na części uczącej
+
+Kandydatów jest czterech: model liniowy dopasowany metodą najmniejszych
+kwadratów i regresja Poissona, oba w wersji bez interakcji
+i z interakcją.
+Punktem odniesienia jest prognoza stała, równa średniej z danych
+uczących. Regresji logarytmu wśród kandydatów nie ma, bo nie szacuje
+średniej (sekcja [-@sec-poisson-liczba-zdarzen]).
+
+Modele porównujemy w pięciokrotnej walidacji krzyżowej na części uczącej.
+Do części walidacyjnych trafiają całe dni (`GroupKFold`), a podział jest
+ten sam dla wszystkich modeli. Kryterium wyboru jest RMSE: jest
+określone dla każdego kandydata, a jego kwadrat szacuje ryzyko przy
+stracie kwadratowej, czyli tej, przy której najlepszą prognozą jest
+średnia warunkowa. Obok podajemy średnią dewiancję. Prognozy modelu
+liniowego mniejsze od progu zastępujemy przy jej obliczaniu progiem.
+Przyjmujemy próg $1$, najmniejszą dodatnią liczbę wypożyczeń, a dla
+porównania także $0{,}001$.
+
+```{python}
+#| label: tbl-bikeshare-cv
+#| tbl-cap: "Pięciokrotna walidacja krzyżowa z podziałem na dni, część ucząca: średnie z pięciu części. Dewiancja to średnia dewiancja na obserwację po zastąpieniu prognoz mniejszych od progu progiem."
+from sklearn.model_selection import GroupKFold
+
+def rmse(y, mu):
+    return np.sqrt(np.mean((y - mu) ** 2))
+
+def srednia_dewiancja(y, mu, prog=1.0):
+    return dewiancja(y, np.maximum(mu, prog)) / len(y)
+
+def prognozy_modeli(dane_ucz, dane_nowe):
+    wynik = {('stała', ''): np.full(len(dane_nowe), dane_ucz.bikers.mean())}
+    for rodzaj in ['liniowy', 'Poissona']:
+        for wariant, formula in formuly.items():
+            model = dopasuj(rodzaj, formula, dane_ucz)
+            wynik[rodzaj, wariant] = np.asarray(model.predict(dane_nowe))
+    return wynik
+
+czesci = []
+for i_a, i_b in GroupKFold(n_splits=5).split(ucz, groups=ucz.day):
+    czesc_ucz, czesc_wal = ucz.iloc[i_a], ucz.iloc[i_b]
+    y_wal = czesc_wal.bikers.values
+    for (rodzaj, wariant), mu in prognozy_modeli(czesc_ucz, czesc_wal).items():
+        czesci.append({
+            'model': rodzaj, 'cechy': wariant,
+            'RMSE': rmse(y_wal, mu),
+            'dewiancja, próg 1': srednia_dewiancja(y_wal, mu),
+            'dewiancja, próg 0,001': srednia_dewiancja(y_wal, mu, 0.001),
+            'prognozy poniżej 1 (%)': 100 * np.mean(mu < 1)})
+czesci = pd.DataFrame(czesci)
+wyniki_cv = (czesci.groupby(['model', 'cechy'], sort=False)
+             .mean().reset_index())
+tabela(wyniki_cv, floatfmt='.1f')
+wybrany = wyniki_cv.set_index(['model', 'cechy']).RMSE.idxmin()
+assert wybrany == ('Poissona', 'z interakcją')
+```
+
+Najmniejszy RMSE ma regresja Poissona z interakcją, $45{,}6$, i ją
+wybieramy. Wygrywa w każdej z pięciu części: jej RMSE wynosi w nich od
+$40{,}6$ do $49{,}7$, a RMSE modelu liniowego z interakcją od $56{,}6$
+do $59{,}2$.
+
+Tabela pozwala osobno odczytać, ile daje interakcja, a ile zmiana
+modelu. Interakcja obniża RMSE o około $18$ w modelu liniowym
+i o $23$ w regresji Poissona. Zmiana modelu obniża go o $7$ bez
+interakcji i o $12$ z interakcją. Obie poprawy się nie sumują,
+a w drodze od modelu liniowego bez interakcji ($75{,}7$) do wybranego
+($45{,}6$) więcej daje dopuszczenie dwóch profili godzinowych niż zmiana
+rozkładu i funkcji łączącej.
+
+Około $10\%$ prognoz modelu liniowego w częściach walidacyjnych jest
+mniejszych od $1$, więc jego dewiancja zależy od progu. Przy progu $1$
+model liniowy z interakcją ma dewiancję mniejszą niż regresja Poissona
+bez interakcji ($23{,}8$ wobec $25{,}7$), a przy progu $0{,}001$
+większą ($38{,}5$). Kolejność tych dwóch modeli wynika z umowy, a nie
+z danych, i dlatego dewiancja nie była kryterium wyboru. Dla obu modeli
+Poissona próg nie ma znaczenia, a ich kolejność według dewiancji jest
+taka jak według RMSE.
+
+### Końcowa ocena
+
+Wybrany model, dopasowany do całej części uczącej, oceniamy na $92$
+odłożonych dniach. Obok RMSE i średniej dewiancji podajemy średni błąd
+bezwzględny (MAE), czyli średnią wartości $|y_i-\widehat\mu_i|$.
+Pozostałe modele są w tabeli dla porównania; wyboru nie powtarzamy.
+
+```{python}
+#| label: tbl-bikeshare-test
+#| tbl-cap: "Ocena na części testowej. Dewiancja modelu liniowego z progiem $1$."
+y_test = test.bikers.values
+prognozy_test = prognozy_modeli(ucz, test)
+tabela(pd.DataFrame([
+    {'model': rodzaj, 'cechy': wariant,
+     'RMSE': rmse(y_test, mu),
+     'MAE': np.mean(np.abs(y_test - mu)),
+     'średnia dewiancja': srednia_dewiancja(y_test, mu),
+     'średnia prognoz': mu.mean()}
+    for (rodzaj, wariant), mu in prognozy_test.items()]), floatfmt='.1f')
+mu_test = prognozy_test[wybrany]
+```
+
+Regresja Poissona z interakcją ma na części testowej RMSE $48{,}8$
+i średnią dewiancję $14{,}3$; w walidacji krzyżowej było to $45{,}6$
+i $11{,}3$. Przeciętny błąd bezwzględny wynosi $31$ wypożyczeń przy
+średniej $144$, a dla prognozy stałej $108$. Kolejność modeli jest taka
+jak w walidacji krzyżowej. Średnia prognoz wybranego modelu, $146{,}2$,
+nie pokrywa się już ze średnią obserwowaną, $143{,}7$: równość sum
+dotyczy tylko danych, do których model dopasowano.
+
+Ocena dotyczy zadania ze wstępu: godzin z pominiętych dni tego samego
+roku, przy znanej temperaturze i pogodzie. Jest optymistyczna w takim
+stopniu, w jakim wybór interakcji korzystał z dni testowych.
+
+RMSE i MAE nie mówią, czy błędy mają stały kierunek. Podzielmy godziny
+testowe na dziesięć równolicznych grup według prognozy i porównajmy
+w każdej średnią prognozę ze średnią obserwowaną, jak na wykresie
+kalibracji w sekcji [-@sec-logistyczna-default].
+
+```{python}
+#| label: fig-bikeshare-test-grupy
+#| fig-cap: "Średnia obserwowana względem średniej prognozy wybranego modelu w dziesięciu grupach godzin testowych o zbliżonych prognozach. Obie osie w skali logarytmicznej."
+kal = pd.DataFrame({'mu': mu_test, 'y': y_test})
+kal = (kal.groupby(pd.qcut(kal.mu, 10), observed=True)
+       .agg(mu=('mu', 'mean'), y=('y', 'mean')))
+fig, ax = plt.subplots(figsize=(4.6, 4.2))
+zakres = [kal.mu.min() / 1.5, kal.mu.max() * 1.5]
+ax.plot(zakres, zakres, '--', color='0.6')
+ax.scatter(kal.mu, kal.y, color=kolory[1], zorder=3)
+ax.set(xscale='log', yscale='log', xlim=zakres, ylim=zakres,
+       xlabel='średnia prognoza w grupie',
+       ylabel='średnia liczba wypożyczeń w grupie')
+plt.tight_layout()
+plt.show()
+```
+
+Średnie prognoz w grupach sięgają od $5$ do $421$ wypożyczeń. W dziewięciu
+grupach średnia obserwowana różni się od średniej prognozy o mniej niż
+$5\%$. W ósmej, o prognozach od $192$ do $253$, model zawyża: przewiduje
+średnio $219$ wypożyczeń, a było ich $196$. Poza tą grupą model nie
+zawyża ani nie zaniża systematycznie na żadnym poziomie ruchu.
+
+### Przedziały predykcji
+
+Model podaje dla każdej godziny cały rozkład liczby wypożyczeń (sekcja
+[-@sec-poisson-model]), a więc także przedział, w którym według
+dopasowanego modelu wynik leży z prawdopodobieństwem co najmniej
+$0{,}95$. Jego końcami są kwantyle rzędu $0{,}025$ i $0{,}975$ rozkładu
+Poissona o średniej $\widehat\mu$; rozkład jest dyskretny, więc
+prawdopodobieństwo przedziału zwykle nieco przekracza $0{,}95$. Przy
+$\widehat\mu=400$ jest to przedział od $361$ do $440$. Jeśli rozkład
+Poissona dobrze opisuje rozrzut, w takich przedziałach leży około $95\%$
+obserwacji z nowych dni.
+
+@fig-bikeshare-przedzialy pokazuje trzy dni testowe wybrane według
+ilorazu dobowej sumy wypożyczeń i sumy prognoz: dzień o najmniejszym
+ilorazie, o ilorazie środkowym i o największym. Obie sumy obejmują
+godziny dnia zarejestrowane w pliku. Ile punktów leży
+w zacieniowanym pasie? Po której stronie prognozy leżą punkty z jednego
+dnia?
+
+```{python}
+#| label: fig-bikeshare-przedzialy
+#| fig-cap: "Liczba wypożyczeń w trzech dniach testowych (punkty) na tle prognozy wybranego modelu (linia) i przedziałów predykcji $95\\%$ z rozkładu Poissona (pas). Dni o najmniejszym, środkowym i największym ilorazie dobowej sumy wypożyczeń i sumy prognoz. Każdy panel ma własną skalę osi pionowej."
+dolna = stats.poisson.ppf(0.025, mu_test)
+gorna = stats.poisson.ppf(0.975, mu_test)
+dni = (pd.DataFrame({'day': test.day.values, 'y': y_test, 'mu': mu_test})
+       .groupby('day').sum())
+dni['iloraz'] = dni.y / dni.mu
+srodkowy = (dni.iloraz - dni.iloraz.median()).abs().idxmin()
+miesiace_pl = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
+               'lipca', 'sierpnia', 'września', 'października', 'listopada',
+               'grudnia']
+fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
+for ax, dzien in zip(axes, [dni.iloraz.idxmin(), srodkowy,
+                            dni.iloraz.idxmax()]):
+    maska = (test.day == dzien).values
+    godz = test.hr[maska].astype(int)
+    ax.fill_between(godz, dolna[maska], gorna[maska], color=kolory[0],
+                    alpha=0.3, lw=0)
+    ax.plot(godz, mu_test[maska], color=kolory[0], lw=1)
+    ax.scatter(godz, y_test[maska], color='black', s=14, zorder=3)
+    data = pd.Timestamp(2011, 1, 1) + pd.Timedelta(days=int(dzien) - 1)
+    ax.set(title=f'{data.day} {miesiace_pl[data.month - 1]}, '
+                 f'iloraz {dni.iloraz[dzien]:.2f}'.replace('.', ','),
+           xlabel='godzina', xticks=range(0, 24, 4))
+axes[0].set_ylabel('liczba wypożyczeń')
+plt.tight_layout()
+plt.show()
+
+w_przedziale = (y_test >= dolna) & (y_test <= gorna)
+tabela(pd.DataFrame({
+    'obserwacje testowe': ['w przedziale', 'poniżej przedziału',
+                           'powyżej przedziału',
+                           'powyżej kwantyla rzędu 0,95'],
+    'odsetek (%)': [100 * w_przedziale.mean(),
+                    100 * np.mean(y_test < dolna),
+                    100 * np.mean(y_test > gorna),
+                    100 * np.mean(y_test > stats.poisson.ppf(0.95, mu_test))]}),
+    floatfmt='.1f')
+```
+
+W przedziałach leży $54\%$ obserwacji testowych zamiast $95\%$; co
+czwarta leży poniżej przedziału i co piąta powyżej. Pas na rysunku jest
+wąski w porównaniu z odległościami punktów od prognozy.
+
+Punkty z jednego dnia odchylają się przy tym w tę samą stronę. Dnia
+$25$ grudnia, w niedzielę, wszystkie godziny leżą poniżej przedziałów,
+a suma dobowa, $754$ wypożyczenia, jest cztery razy mniejsza od
+przewidywanej: model nie ma cechy, która odróżniałaby Boże Narodzenie
+od innej grudniowej niedzieli. We wtorek $25$ stycznia $15$ z $23$
+godzin leży powyżej przedziałów. Nawet $18$ września, kiedy suma dobowa
+zgadza się z prognozą co do $1\%$, poza przedziałami jest $9$ z $24$
+godzin.
+
+To samo widać w sumach dobowych. Gdyby godziny jednego dnia były
+niezależne, wariancja sumy dobowej byłaby w modelu sumą średnich, czyli
+samą prognozą tej sumy. Typowy dzień testowy ma prognozę około $3800$
+wypożyczeń, co daje odchylenie standardowe $\sqrt{3800}\approx62$,
+niecałe $2\%$ sumy. Tymczasem w ponad połowie dni testowych suma różni
+się od prognozy o więcej niż $10\%$. O liczbie wypożyczeń w całym dniu
+decyduje coś, czego nie ma wśród cech: święto, wydarzenie w mieście,
+pogoda opisana dokładniej niż trzema kategoriami. Godziny tego dnia są
+przez to zależne, a rozrzut wokół prognozy jest większy, niż dopuszcza
+rozkład Poissona.
+
+::: {.callout-warning}
+## Wariancja większa niż w modelu Poissona
+Pokrycie $54\%$ zamiast $95\%$ znaczy, że rozkład Poissona źle opisuje
+rozrzut liczby wypożyczeń wokół prognozy. Model zakłada wariancję równą
+średniej. **Reszta Pearsona**
+$$
+r_i=\frac{y_i-\widehat\mu_i}{\sqrt{\widehat\mu_i}}
+$$
+jest błędem prognozy podzielonym przez odchylenie standardowe, które
+model przypisuje wynikowi. Gdy model jest trafny, wielkość
+$$
+\widehat\phi=\frac{1}{n-d}\sum_{i=1}^n r_i^2 ,
+$$
+gdzie $d$ jest liczbą współczynników, jest bliska $1$. Wartości wyraźnie
+większe nazywamy **nadmierną dyspersją**.
+
+```{python}
+#| label: bikeshare-dyspersja
+model_wybrany = modele[wybrany]
+r_pearsona = ((ucz.bikers - model_wybrany.fittedvalues)
+              / np.sqrt(model_wybrany.fittedvalues))
+tabela(pd.DataFrame({
+    'liczba obserwacji': [len(ucz)],
+    'liczba współczynników': [len(model_wybrany.params)],
+    'suma kwadratów reszt Pearsona': [np.sum(r_pearsona ** 2)],
+    'oszacowanie dyspersji': [np.sum(r_pearsona ** 2)
+                              / (len(ucz) - len(model_wybrany.params))]}),
+    floatfmt=('.0f', '.0f', '.1f', '.1f'))
+```
+
+Dla wybranego modelu $\widehat\phi=10{,}5$ na części uczącej: kwadrat
+błędu prognozy jest przeciętnie ponad dziesięć razy większy od wariancji
+założonej w modelu.
+
+Oceny prognoz średniej to nie podważa. RMSE, MAE, średnia dewiancja
+i rysunek [-@fig-bikeshare-test-grupy] porównują prognozy
+z obserwacjami na odłożonych dniach i z założenia o wariancji nie
+korzystają.
+
+Podważa wszystko, co model mówi o rozrzucie. Prawdopodobieństwa
+$\Prob(Y=k\mid\X=\x)$ i kwantyle obliczone z rozkładu Poissona są
+nietrafne: liczba wypożyczeń przekracza kwantyl rzędu $0{,}95$ w co
+czwartej godzinie testowej, więc zapas rowerów wyznaczony z tego
+kwantyla wystarczałby w trzech godzinach na cztery zamiast
+w dziewiętnastu na dwadzieścia. Zaniżone są też błędy standardowe współczynników podawane
+przez program. Opierają się na równości wariancji i średniej oraz na
+niezależności obserwacji, a w tych danych nie zachodzi żadna z nich.
+Dlatego tabele w tym rozdziale błędów standardowych nie podają.
+Zaniżenie jest różne dla różnych współczynników i nie da się go
+naprawić jednym mnożnikiem.
+
+Przyczyny nadmiernej dyspersji i sposoby postępowania opisuje
+rozszerzenie [-@sec-glm-dyspersja].
+:::
+
+Wróćmy do pytań ze wstępu. Ilu wypożyczeń należy się spodziewać w danej
+godzinie? Regresja Poissona z osobnym profilem godzinowym dla dni
+roboczych i wolnych przewiduje średnią liczbę wypożyczeń w godzinach
+pominiętych dni z przeciętnym błędem bezwzględnym $31$, przy średniej
+$144$. Większą część poprawy względem modelu liniowego z początku
+rozdziału dało rozróżnienie profili, mniejszą zmiana modelu. O ile
+procent zmienia liczbę wypożyczeń pogoda? Godzina pochmurna ma średnią
+o $6\%$ niższą niż godzina pogodna o tych samych pozostałych cechach,
+a godzina z opadami o $44\%$ niższą. Są to porównania godzin, bez
+oceny niepewności i bez interpretacji przyczynowej.
+
+Na pytanie z końca wstępu, czy rozkład Poissona dobrze opisuje rozrzut
+wokół średniej, odpowiedź jest przecząca. Model trafnie przewiduje
+przeciętny ruch na każdym poziomie, od kilku do kilkuset wypożyczeń na
+godzinę, a przedziały, które podaje, obejmują niewiele ponad połowę
+obserwacji zamiast $95\%$.
+
+## Rozszerzenie: rodzina wykładnicza {#sec-glm-rodzina-wykladnicza}
+
+::: {.callout-note appearance="simple" icon="false"}
+## Materiał nieobowiązkowy
+Wymagane są pochodna funkcji złożonej i własności logarytmu.
+Tekst główny i zadania podstawowe z tej sekcji nie korzystają.
+:::
+
+Dwa ostatnie wiersze tabeli [-@tbl-glm-trzy-modele] sprawdzaliśmy
+w każdym modelu osobno. Rozkłady normalny, Bernoulliego i Poissona można
+jednak zapisać jednym wzorem. Wynikają z niego średnia i wariancja
+rozkładu oraz gradient i hesjan ([-@eq-glm-gradient-hesjan]), bez
+rozpatrywania modeli po kolei.
+
+### Wspólna postać trzech rozkładów
+
+Logarytm prawdopodobieństwa ([-@eq-rozklad-poissona]) wynosi
+$$
+\log f(y)=y\log\mu-\mu-\log y! .
+$$
+Obserwacja $y$ jest tu mnożona przez $\log\mu$. Oznaczmy
+$\theta=\log\mu$, czyli $\mu=e^{\theta}$. Wtedy
+$\log f(y)=y\theta-e^{\theta}-\log y!$. W rozkładzie Bernoulliego
+z prawdopodobieństwem jedynki $\mu$
+$$
+\log f(y)=y\log\mu+(1-y)\log(1-\mu)
+=y\log\frac{\mu}{1-\mu}+\log(1-\mu),
+$$
+więc obserwację mnoży $\theta=\log\frac{\mu}{1-\mu}$, a drugi składnik
+jest równy $-\log(1+e^{\theta})$. Dla gęstości rozkładu
+$\Nrozk(\mu,\sigma^2)$ po rozwinięciu kwadratu $(y-\mu)^2$ otrzymujemy
+$$
+\log f(y)=\frac{y\mu-\mu^2/2}{\sigma^2}-\frac{y^2}{2\sigma^2}
+-\frac12\log(2\pi\sigma^2).
+$$
+Każdy z tych trzech wzorów ma postać
+$$
+\log f(y;\theta,\phi)=\frac{y\theta-b(\theta)}{\phi}+c(y,\phi),
+$$ {#eq-rodzina-wykladnicza}
+w której funkcja $b$ zależy tylko od $\theta$, a składnik $c$ od $\theta$
+nie zależy. Rodzinę rozkładów o funkcji prawdopodobieństwa lub gęstości
+tej postaci, z ustalonymi funkcjami $b$ i $c$, nazywamy **rodziną
+wykładniczą**. Parametr $\theta$, przebiegający przedział otwarty,
+nazywamy **parametrem naturalnym**, a $\phi>0$ **parametrem dyspersji**.
+Zbiór wartości $y$ nie zależy od $\theta$. Przy ustalonym $\phi$ jest to
+jednoparametrowa rodzina wykładnicza w zwykłym sensie; rodzinę
+z parametrem $\phi$ nazywa się też wykładniczą rodziną dyspersyjną.
+
+| rozkład | $\theta$ | $b(\theta)$ | $\phi$ | $b'(\theta)$ | $b''(\theta)$ |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| $\Nrozk(\mu,\sigma^2)$ | $\mu$ | $\theta^2/2$ | $\sigma^2$ | $\theta=\mu$ | $1$ |
+| $\operatorname{Bernoulli}(\mu)$ | $\log\dfrac{\mu}{1-\mu}$ | $\log(1+e^{\theta})$ | $1$ | $\dfrac{e^{\theta}}{1+e^{\theta}}=\mu$ | $\mu(1-\mu)$ |
+| $\operatorname{Poisson}(\mu)$ | $\log\mu$ | $e^{\theta}$ | $1$ | $e^{\theta}=\mu$ | $\mu$ |
+
+: Trzy rozkłady w postaci ([-@eq-rodzina-wykladnicza]). Dwie ostatnie kolumny wyrażono przez średnią $\mu$ rozkładu. {#tbl-rodzina-wykladnicza}
+
+Składnik $c$ wynosi kolejno $-y^2/(2\phi)-\frac12\log(2\pi\phi)$, $0$
+i $-\log y!$. W kolumnie $\theta$ stoją funkcje łączące z tabeli
+[-@tbl-glm-trzy-modele]: identyczność, logit i logarytm.
+
+### Średnia i wariancja
+
+::: {#thm-rodzina-wykladnicza-momenty}
+## Średnia i wariancja w rodzinie wykładniczej
+Jeśli $Y$ ma rozkład postaci ([-@eq-rodzina-wykladnicza]), a funkcja $b$
+jest dwukrotnie różniczkowalna, to
+$$
+\E Y=b'(\theta),\qquad\Var Y=\phi\,b''(\theta).
+$$
+:::
+
+::: {.proof}
+Niech rozkład będzie dyskretny. Dla każdego $\theta$ prawdopodobieństwa
+sumują się do jedynki: $\sum_y f(y;\theta,\phi)=1$. Zróżniczkujmy tę
+równość względem $\theta$. Z ([-@eq-rodzina-wykladnicza])
+$$
+\frac{\partial f}{\partial\theta}=\frac{y-b'(\theta)}{\phi}\,f,
+\qquad
+\frac{\partial^2 f}{\partial\theta^2}
+=\Bigl[\frac{(y-b'(\theta))^2}{\phi^2}-\frac{b''(\theta)}{\phi}\Bigr]f .
+$$
+Suma pierwszych pochodnych jest zerem, więc
+$\sum_y(y-b'(\theta))f(y;\theta,\phi)=0$, czyli $\E Y=b'(\theta)$. Suma
+drugich pochodnych też jest zerem:
+$$
+\frac{\E\bigl(Y-b'(\theta)\bigr)^2}{\phi^2}-\frac{b''(\theta)}{\phi}=0 .
+$$
+Ponieważ $b'(\theta)=\E Y$, w liczniku pierwszego ułamka stoi wariancja,
+stąd $\Var Y=\phi\,b''(\theta)$. Dla rozkładu ciągłego sumy zastępujemy
+całkami.
+
+Różniczkowaliśmy sumę nieskończoną wyraz po wyrazie. Jest to dopuszczalne
+w każdym punkcie wewnętrznym zbioru tych $\theta$, dla których suma
+$\sum_y\exp\bigl(y\theta/\phi+c(y,\phi)\bigr)$ jest skończona;
+przyjmujemy to bez dowodu.
+:::
+
+W tabeli [-@tbl-rodzina-wykladnicza] twierdzenie odtwarza znane wzory:
+średnią $\mu$ w każdym wierszu i wariancje $\sigma^2$, $\mu(1-\mu)$
+i $\mu$. Wiersz rozkładu Poissona to równość
+([-@eq-poisson-srednia-wariancja]).
+
+Funkcji $b$ nie wybiera się niezależnie od $c$. Prawdopodobieństwa
+sumują się do jedynki, więc
+$$
+b(\theta)=\phi\log\sum_y\exp\Bigl(\frac{y\theta}{\phi}+c(y,\phi)\Bigr).
+$$
+Jest to pomnożony przez $\phi$ logarytm stałej normującej. Jego pierwsza
+pochodna daje średnią, a druga wariancję.
+
+Wariancja wyniku, który nie jest stały, jest dodatnia. Zatem
+$b''(\theta)>0$, funkcja $b'$ jest rosnąca i średnia $\mu=b'(\theta)$
+wyznacza parametr naturalny. Wariancję można więc zapisać jako funkcję
+średniej:
+$$
+\Var Y=\phi\,V(\mu),\qquad V(\mu)=b''(\theta)
+\quad\text{dla }\theta\text{ spełniającego }b'(\theta)=\mu .
+$$
+Jest to funkcja wariancji z sekcji [-@sec-glm-schemat]. Z jej określenia
+$$
+\frac{d\mu}{d\theta}=b''(\theta)=V(\mu).
+$$ {#eq-rodzina-pochodna-sredniej}
+Wielkość $\widehat\phi$ z ramki w sekcji [-@sec-poisson-bikeshare]
+szacuje iloraz wariancji wyniku i $V(\mu)=\mu$, który w rozkładzie
+Poissona jest równy $\phi=1$.
+
+Do rodziny należy też rozkład gamma z sekcji [-@sec-glm-schemat].
+Gęstość rozkładu gamma o średniej $\mu$ i parametrze kształtu $\nu>0$
+spełnia dla $y>0$
+$$
+\log f(y)=\nu\Bigl(-\frac{y}{\mu}-\log\mu\Bigr)+\nu\log\nu
++(\nu-1)\log y-\log\Gamma(\nu).
+$$
+Stąd $\theta=-1/\mu$, $b(\theta)=-\log(-\theta)$ i $\phi=1/\nu$.
+Twierdzenie daje $\E Y=-1/\theta=\mu$ oraz
+$\Var Y=\phi/\theta^2=\mu^2/\nu$. Funkcją wariancji jest $V(\mu)=\mu^2$,
+a odchylenie standardowe $\mu/\sqrt\nu$ jest proporcjonalne do średniej.
+
+### Gradient i hesjan
+
+W uogólnionym modelu liniowym $i$-ta obserwacja ma rozkład
+([-@eq-rodzina-wykladnicza]) z własnym parametrem naturalnym $\theta_i$
+i wspólnym $\phi$. Średnią $\mu_i=b'(\theta_i)$ wiąże z funkcją liniową
+$s_i=\tilde\x_i^\top\bbeta$ funkcja łącząca: $g(\mu_i)=s_i$. Ujemny
+logarytm prawdopodobieństwa obserwacji,
+$$
+\frac{b(\theta_i)-y_i\theta_i}{\phi}-c(y_i,\phi),
+$$
+ma względem $\theta_i$ pochodną $(b'(\theta_i)-y_i)/\phi=(\mu_i-y_i)/\phi$.
+Z ([-@eq-rodzina-pochodna-sredniej]) mamy $d\theta_i/d\mu_i=1/V(\mu_i)$,
+więc pochodna względem $s_i$ wynosi
+$$
+\frac{\mu_i-y_i}{\phi\,V(\mu_i)}\cdot\frac{d\mu_i}{ds_i}.
+$$ {#eq-glm-pochodna-ogolna}
+To rachunek w dwóch krokach z sekcji [-@sec-glm-schemat], tym razem dla
+dowolnego rozkładu z rodziny i dowolnej funkcji łączącej: błąd prognozy
+dzielimy przez wariancję $\phi V(\mu_i)$ i mnożymy przez pochodną
+średniej.
+
+Oba czynniki się znoszą, gdy $d\mu_i/ds_i=V(\mu_i)$. Według
+([-@eq-rodzina-pochodna-sredniej]) tak jest przy $\theta_i=s_i$, czyli
+wtedy, gdy funkcją liniową cech jest parametr naturalny. Jest to jedyna
+możliwość z dokładnością do stałej dodanej do $s_i$, a taką stałą
+przejmuje wyraz wolny. Wtedy $\mu_i=b'(s_i)$, więc kanoniczną funkcją
+łączącą jest funkcja odwrotna do $b'$. Wyznacza ją sam rozkład. Kolumna
+$\theta$ tabeli [-@tbl-rodzina-wykladnicza] podaje ją jako funkcję
+średniej. Dla rozkładu gamma jest nią $-1/\mu$. Wymaga ona ujemnych
+wartości $s_i$, czego funkcja liniowa cech nie zapewnia, i między innymi
+dlatego z rozkładem gamma stosuje się zwykle logarytm.
+
+Przy kanonicznej funkcji łączącej logarytm wiarygodności niezależnych
+obserwacji wynosi
+$$
+\ell(\bbeta)=\frac1\phi\sum_{i=1}^n\bigl(y_is_i-b(s_i)\bigr)
++\sum_{i=1}^n c(y_i,\phi).
+$$ {#eq-glm-kanoniczna-wiarygodnosc}
+Ponieważ $b'(s_i)=\mu_i$ i $b''(s_i)=V(\mu_i)$,
+$$
+\nabla\ell(\bbeta)=\frac1\phi\,\X^\top(\y-\boldsymbol\mu),
+\qquad
+\nabla^2\ell(\bbeta)=-\frac1\phi\,\X^\top W\X,
+\qquad W=\operatorname{diag}\bigl(V(\mu_i)\bigr).
+$$
+Strata z tabeli [-@tbl-glm-trzy-modele] to w każdej kolumnie
+$b(s)-ys$, z dokładnością do składnika bez $\bbeta$; w pierwszej
+kolumnie $\frac12s^2-ys=\frac12(y-s)^2-\frac12y^2$. Średnia strata
+jest zatem równa $-\phi\,\ell(\bbeta)/n$ z dokładnością do takiego
+składnika i wzory ([-@eq-glm-gradient-hesjan]) wynikają z powyższych
+dla trzech modeli naraz. Pochodna straty względem $s$ jest równa $\mu-y$,
+bo $s$ jest parametrem naturalnym. Druga pochodna, $b''(s)$, jest
+funkcją wariancji, stąd zgodność ostatniego wiersza tamtej tabeli
+z wierszem wariancji.
+
+Z ([-@eq-glm-kanoniczna-wiarygodnosc]) odczytujemy jeszcze trzy
+własności modeli z kanoniczną funkcją łączącą.
+
+Parametr $\phi$ mnoży cały gradient. Układ
+$\X^\top(\y-\boldsymbol\mu)=\mathbf 0$ i jego rozwiązanie
+$\widehat{\bbeta}$ od niego nie zależą, tak jak estymator OLS nie zależy
+od $\sigma^2$.
+
+Ponieważ $b''>0$, macierz $\X^\top W\X$ jest dodatnio półokreślona:
+logarytm wiarygodności jest funkcją wklęsłą, a średnia strata wypukłą.
+W regresji logistycznej i regresji Poissona pokazywaliśmy to osobno.
+
+Wreszcie $\sum_iy_is_i=\bbeta^\top\X^\top\y$, więc obserwacje wchodzą do
+$\ell$, jako funkcji $\bbeta$, tylko przez wektor $\X^\top\y$. Układ
+równań ma postać $\X^\top\widehat{\boldsymbol\mu}=\X^\top\y$:
+dopasowany model odtwarza ten wektor. Dla kolumny jedynek i kolumn
+wskaźnikowych są to równości sum prognoz i sum obserwacji z sekcji
+[-@sec-poisson-dopasowanie].
+
+Przy funkcji łączącej innej niż kanoniczna parametr naturalny
+$\theta_i$ jest nieliniową funkcją $s_i$. W gradiencie zostaje czynnik
+z ([-@eq-glm-pochodna-ogolna]),
+$$
+d_i=\frac{1}{V(\mu_i)}\cdot\frac{d\mu_i}{ds_i},
+$$
+a układ równań przyjmuje postać
+$\X^\top D(\y-\boldsymbol\mu)=\mathbf 0$ z $D=\operatorname{diag}(d_i)$.
+Dla modelu probitowego $d_i=\varphi(s_i)/(\mu_i(1-\mu_i))$, jak
+w sekcji [-@sec-glm-schemat]. Parametr $\phi$ nadal mnoży cały gradient
+i nie wpływa na $\widehat{\bbeta}$. Dwie pozostałe własności nie są już
+zapewnione. Logarytm wiarygodności nie musi być wklęsły: w rozkładzie
+gamma z identycznością jako funkcją łączącą strata $y/\mu+\log\mu$ ma
+drugą pochodną $2y/\mu^3-1/\mu^2$, ujemną dla $\mu>2y$. Obserwacje
+wchodzą do $\ell$ przez sumę $\sum_iy_i\theta_i$, w której $\theta_i$
+zależy od $\bbeta$ nieliniowo, a nie przez sam wektor $\X^\top\y$,
+i suma prognoz nie musi być równa sumie obserwacji.
+
+## Rozszerzenie: dopasowanie i wnioskowanie w GLM {#sec-glm-irls}
+
+::: {.callout-note appearance="simple" icon="false"}
+## Materiał nieobowiązkowy
+Wymagane są rachunek macierzowy, drugie pochodne i przybliżenie normalne estymatorów.
+Tekst główny i zadania podstawowe z tej sekcji nie korzystają.
+:::
+
+Układ ([-@eq-poisson-rownania]) nie ma rozwiązania w postaci wzoru,
+a program rozwiązuje go w kilku krokach. Każdy krok okazuje się ważoną
+regresją liniową, a macierz z ostatniego kroku daje błędy standardowe
+współczynników. Rachunki prowadzimy dla regresji Poissona, z gradientem
+([-@eq-poisson-gradient]) i hesjanem ([-@eq-poisson-hesjan]).
+
+### Krok Newtona jako ważona regresja
+
+Metoda Newtona zastępuje $J$ w otoczeniu bieżącego punktu $\bbeta$
+funkcją kwadratową o tym samym gradiencie i hesjanie i przechodzi do jej
+minimum:
+$$
+\bbeta_{\mathrm{nowa}}=\bbeta-[\nabla^2J(\bbeta)]^{-1}\nabla J(\bbeta).
+$$
+Po wstawieniu ([-@eq-poisson-gradient]) i ([-@eq-poisson-hesjan])
+czynniki $1/n$ się skracają, a przyrost
+$\Delta=\bbeta_{\mathrm{nowa}}-\bbeta$ jest rozwiązaniem układu
+$$
+\X^\top W\X\,\Delta=\X^\top(\y-\boldsymbol\mu),
+\qquad W=\operatorname{diag}(\mu_i),
+$$
+w którym $\boldsymbol\mu$ i $W$ obliczamy w punkcie $\bbeta$. Jest to
+układ z sekcji [-@sec-logistyczna-newton] z $\mu_i$ w miejscu $q_i$
+i wagami $\mu_i$ w miejscu $q_i(1-q_i)$. Tak jak tam, wprowadzamy
+**odpowiedź roboczą**
+$$
+z_i=s_i+\frac{y_i-\mu_i}{\mu_i},
+\qquad\text{czyli}\qquad
+\boldsymbol z=\X\bbeta+W^{-1}(\y-\boldsymbol\mu).
+$$
+Wtedy $\X^\top W\boldsymbol z=\X^\top W\X\bbeta+\X^\top(\y-\boldsymbol\mu)$
+i krok przyjmuje postać
+$$
+\X^\top W\X\,\bbeta_{\mathrm{nowa}}=\X^\top W\boldsymbol z .
+$$ {#eq-poisson-irls}
+To równania normalne ważonej metody najmniejszych kwadratów z ramki
+w sekcji [-@sec-heteroskedastycznosc]: wektor $\bbeta_{\mathrm{nowa}}$
+minimalizuje sumę $\sum_i\mu_i(z_i-\tilde\x_i^\top\boldsymbol b)^2$
+względem $\boldsymbol b$.
+
+Odpowiedź robocza przybliża logarytm obserwacji. Rozwinięcie logarytmu
+wokół $\mu_i$ daje
+$$
+\log y_i\approx\log\mu_i+\frac{y_i-\mu_i}{\mu_i}=z_i ,
+$$
+bo $\log\mu_i=s_i$. Krok Newtona jest więc regresją liniową dla
+przybliżonego logarytmu wyniku. Od regresji logarytmu z sekcji
+[-@sec-poisson-liczba-zdarzen] różnią go trzy rzeczy. Po pierwsze,
+$z_i$ jest określone także dla $y_i=0$ i wynosi wtedy $s_i-1$. Po
+drugie, $z_i$ zależy od $y_i$ liniowo. Jeśli $\mu_i$ jest średnią
+wyniku, to średnią $z_i$ jest dokładnie $s_i$, podczas gdy średnia
+$\log Y_i$ jest mniejsza od $\log\mu_i$. Po trzecie, obserwacje mają
+różne wagi. W modelu
+$$
+\Var z_i=\frac{\Var Y_i}{\mu_i^2}=\frac{1}{\mu_i},
+$$
+więc waga $\mu_i$ jest odwrotnością wariancji odpowiedzi roboczej, jak
+w ważonej metodzie najmniejszych kwadratów. Dla godziny ze średnią
+$400$ odpowiedź robocza ma odchylenie standardowe $0{,}05$, a dla
+godziny ze średnią $2{,}2$ odchylenie $0{,}67$. W regresji logistycznej
+największą wagę miały obserwacje z prognozą bliską $1/2$. Tutaj waga
+rośnie ze średnią i o dopasowaniu decydują przede wszystkim godziny
+dużego ruchu.
+
+Odpowiedź robocza i wagi zależą od bieżących współczynników, więc
+regresję powtarzamy, aż współczynniki przestaną się zmieniać. Są to
+iteracyjnie ważone najmniejsze kwadraty (IRLS) z sekcji
+[-@sec-logistyczna-newton]. Gdy krok niczego nie zmienia,
+$\bbeta_{\mathrm{nowa}}=\bbeta$, równość ([-@eq-poisson-irls]) daje
+$\X^\top W(\boldsymbol z-\X\bbeta)=\X^\top(\y-\boldsymbol\mu)=\mathbf 0$,
+czyli układ ([-@eq-poisson-rownania]).
+
+Zastosujmy algorytm do modelu z interakcją wybranego w sekcji
+[-@sec-poisson-bikeshare]. Zaczynamy od modelu z samym wyrazem wolnym,
+$\beta_0=\log\bar y$. Wszystkie prognozy są wtedy równe $\bar y$, wagi
+są jednakowe, a odpowiedź robocza
+$z_i=\log\bar y-1+y_i/\bar y$ jest liniową funkcją obserwacji. Pierwszy
+krok jest zatem zwykłą regresją liniową: daje
+$s_i=\log\bar y-1+\widehat y_i/\bar y$, gdzie $\widehat y_i$ jest
+prognozą modelu liniowego o tych samych cechach, dopasowanego metodą
+najmniejszych kwadratów. Część jego prognoz jest ujemna. Funkcja
+wykładnicza zamienia je w dodatnie średnie, a następne kroki poprawiają
+wagi i odpowiedź roboczą.
+
+```{python}
+#| label: tbl-poisson-irls
+#| tbl-cap: "Kolejne kroki IRLS dla regresji Poissona z interakcją, część ucząca. Krok $0$ to punkt startowy: model z samym wyrazem wolnym."
+X_w, y_w = model_wybrany.model.exog, model_wybrany.model.endog
+
+def stan(beta):
+    s = X_w @ beta
+    grad = X_w.T @ (np.exp(s) - y_w) / len(y_w)
+    return {'strata J': np.mean(np.exp(s) - y_w * s),
+            'największa składowa gradientu (moduł)': np.abs(grad).max()}
+
+def krok_irls(beta):
+    s = X_w @ beta
+    mu = np.exp(s)
+    z = s + (y_w - mu) / mu        # odpowiedź robocza
+    XtW = X_w.T * mu               # X^T W dla W = diag(mu)
+    return np.linalg.solve(XtW @ X_w, XtW @ z)
+
+beta_k = np.r_[np.log(y_w.mean()), np.zeros(X_w.shape[1] - 1)]
+kroki = [{'krok': 0, **stan(beta_k), 'największa zmiana współczynnika': ''}]
+for k in range(1, 26):
+    beta_nowa = krok_irls(beta_k)
+    zmiana = np.abs(beta_nowa - beta_k).max()
+    beta_k = beta_nowa
+    kroki.append({'krok': k, **stan(beta_k),
+                  'największa zmiana współczynnika': zmiana})
+    if zmiana < 1e-6:
+        break
+assert np.allclose(beta_k, model_wybrany.params.values, atol=1e-8)
+tabela(pd.DataFrame(kroki), floatfmt=('.0f', '.4f', '.2g', '.2g'))
+```
+
+Po ośmiu krokach współczynniki zgadzają się z wynikiem `statsmodels`.
+W trzech ostatnich krokach największa zmiana współczynnika wynosi
+kolejno $0{,}037$, $0{,}0007$ i $2\cdot10^{-7}$: każda jest rzędu
+kwadratu poprzedniej. Tak zachowuje się metoda Newtona w pobliżu
+minimum. Strata maleje tu w każdym kroku, choć pełny krok Newtona tego
+nie zapewnia (sekcja [-@sec-logistyczna-newton]).
+
+### Inne funkcje łączące
+
+W uogólnionym modelu liniowym z funkcją łączącą $g$ i funkcją wariancji
+$V$ (sekcja [-@sec-glm-schemat]) odpowiedź robocza i wagi mają postać
+$$
+z_i=s_i+(y_i-\mu_i)\,g'(\mu_i),
+\qquad
+w_i=\frac{1}{V(\mu_i)\,g'(\mu_i)^2},
+$$
+którą podajemy bez wyprowadzenia. Odpowiedź robocza jest rozwinięciem
+$g(y_i)$ wokół $\mu_i$. Jej wariancja w modelu jest proporcjonalna do
+$V(\mu_i)\,g'(\mu_i)^2$, a waga jest odwrotnością tej wielkości. Dla
+logarytmu i rozkładu Poissona $g'(\mu)=1/\mu$ i $V(\mu)=\mu$, co daje
+wzory z początku sekcji. Dla logitu i rozkładu Bernoulliego
+$g'(\mu)=1/(\mu(1-\mu))$ i wagami są $\mu_i(1-\mu_i)$, jak w sekcji
+[-@sec-logistyczna-newton]. Dla identyczności i rozkładu normalnego
+$z_i=y_i$ i $w_i=1$: już pierwszy krok jest regresją liniową i algorytm
+na nim się kończy. W tych trzech modelach $g'(\mu)=1/V(\mu)$, więc
+$w_i=V(\mu_i)$ i wagi powtarzają ostatni wiersz tabeli
+[-@tbl-glm-trzy-modele].
+
+Przy funkcji łączącej innej niż kanoniczna macierz $\X^\top W\X$ z tymi
+wagami nie jest hesjanem. W hesjanie dochodzi składnik proporcjonalny do
+$y_i-\mu_i$, którego średnia w modelu jest zerem, i $\X^\top W\X$ jest
+wartością oczekiwaną hesjanu z dokładnością do stałego czynnika. Algorytm
+z macierzą oczekiwaną w miejscu hesjanu nazywa się metodą Fishera (ang.
+*Fisher scoring*). W `statsmodels` jest to domyślny sposób dopasowania
+wszystkich uogólnionych modeli liniowych. Dla modelu probitowego z sekcji [-@sec-glm-schemat]
+wagami są $\varphi(s_i)^2/(\mu_i(1-\mu_i))$.
+
+### Błędy standardowe i przedziały
+
+Przypuśćmy, że postać średniej w modelu jest trafna: dla pewnego wektora
+$\bbeta$ zachodzi $\E[Y_i\mid\X_i=\x_i]=\mu_i=e^{\tilde\x_i^\top\bbeta}$.
+Oszacowanie $\widehat{\bbeta}$ spełnia
+$\X^\top(\y-\widehat{\boldsymbol\mu})=\mathbf 0$. Gdy $\widehat{\bbeta}$
+leży blisko $\bbeta$, mamy
+$\widehat\mu_i\approx\mu_i+\mu_i\,\tilde{\x}_i^\top(\widehat{\bbeta}-\bbeta)$,
+czyli
+$\widehat{\boldsymbol\mu}\approx\boldsymbol\mu+W\X(\widehat{\bbeta}-\bbeta)$.
+Po wstawieniu do układu
+$$
+\widehat{\bbeta}-\bbeta\approx(\X^\top W\X)^{-1}\X^\top(\y-\boldsymbol\mu).
+$$
+Prawa strona jest krokiem Newtona wykonanym z punktu $\bbeta$. Zależy od
+wektora obserwacji liniowo, więc przy ustalonych cechach, tak jak
+w ([-@eq-kanapka]),
+$$
+\Cov\widehat{\bbeta}\approx(\X^\top W\X)^{-1}\,
+\X^\top\boldsymbol\Sigma\X\,(\X^\top W\X)^{-1},
+\qquad\boldsymbol\Sigma=\Cov\y .
+$$ {#eq-poisson-kanapka}
+Dotąd korzystaliśmy tylko z postaci średniej. Jeśli ponadto obserwacje
+są niezależne i mają rozkład Poissona, to
+$\boldsymbol\Sigma=\operatorname{diag}(\mu_i)=W$. Środkowa macierz
+skraca się wtedy z jedną z zewnętrznych i zostaje
+$$
+\Cov\widehat{\bbeta}\approx(\X^\top W\X)^{-1}.
+$$
+Nieznane $W$ zastępujemy przez
+$\widehat W=\operatorname{diag}(\widehat\mu_i)$. Macierz
+$(\X^\top\widehat W\X)^{-1}$ jest odwrotnością macierzy układu
+([-@eq-poisson-irls]) z ostatniego kroku IRLS, więc algorytm wyznacza ją
+przy okazji. Z niej pochodzą błędy standardowe, które podaje program:
+$\mathrm{SE}(\widehat\beta_j)$ jest pierwiastkiem $j$-tego elementu
+przekątnej. Przedział Walda budujemy jak w sekcji
+[-@sec-logistyczna-newton]:
+$\widehat\beta_j\pm1{,}96\,\mathrm{SE}(\widehat\beta_j)$ dla
+współczynnika, a dla mnożnika $e^{\beta_j}$ funkcja wykładnicza od obu
+końców.
+
+W przykładzie z tabeli [-@tbl-offset-fragmenty] macierz da się odwrócić
+ręcznie. Offset nie zmienia postaci hesjanu (sekcja
+[-@sec-poisson-offset]). Kolumnami $\X$ są jedynki i wskaźnik autora B,
+więc elementami $\X^\top\widehat W\X$ są sumy prognoz: po wszystkich
+fragmentach i po fragmentach autora B. Sumy prognoz są równe sumom
+obserwacji, $33$ i $15$, stąd
+$$
+\X^\top\widehat W\X=\begin{pmatrix}33&15\\15&15\end{pmatrix},
+\qquad
+(\X^\top\widehat W\X)^{-1}
+=\frac{1}{270}\begin{pmatrix}15&-15\\-15&33\end{pmatrix}.
+$$
+Wariancja $\widehat\beta_1$ wynosi
+$$
+\frac{33}{270}=\frac1{18}+\frac1{15},
+$$
+czyli jest sumą odwrotności liczby zdarzeń u jednego i u drugiego
+autora. O dokładności porównania decyduje liczba zdarzeń, a nie liczba
+fragmentów ani ich długość. Błąd standardowy
+$\sqrt{33/270}\approx0{,}35$ daje dla $\beta_1$ przedział
+$-0{,}59\pm1{,}96\cdot0{,}35$, od $-1{,}27$ do $0{,}10$, a dla mnożnika
+przedział od $0{,}28$ do $1{,}10$. Oszacowanie $0{,}56$ nie leży w jego
+środku, bo symetryczny jest przedział dla logarytmu mnożnika. Przedział
+zawiera jedynkę: $33$ zdarzenia nie rozstrzygają, czy autor B używa
+tego słowa rzadziej. Przy tak małych liczbach zdarzeń samo przybliżenie
+normalne jest zresztą niedokładne.
+
+Te same wzory dla wybranego modelu danych *Bikeshare* dają następujące
+przedziały.
+
+```{python}
+#| label: tbl-bikeshare-przedzialy-walda
+#| tbl-cap: "Mnożniki średniej w regresji Poissona z interakcją i przedziały Walda $95\\%$ obliczone przy założeniu niezależnych obserwacji o rozkładzie Poissona, część ucząca."
+mu_w = np.exp(X_w @ beta_k)
+kowariancja = np.linalg.inv((X_w.T * mu_w) @ X_w)
+nazwy_w = model_wybrany.params.index
+b_w = pd.Series(beta_k, index=nazwy_w)
+se = pd.Series(np.sqrt(np.diag(kowariancja)), index=nazwy_w)
+assert np.allclose(se, model_wybrany.bse)
+assert np.isclose(z_offsetem.bse.iloc[1] ** 2, 1 / 18 + 1 / 15, rtol=1e-3)
+
+wiersze = [('pochmurno (względem: pogodnie)', 'pogoda[T.pochmurno]', 1),
+           ('opady (względem: pogodnie)', 'pogoda[T.opady]', 1),
+           ('temperatura wyższa o 10 stopni', 'temp', 10 / 47),
+           ('grudzień (względem: styczeń)', 'mnth[T.Dec]', 1)]
+tabela(pd.DataFrame([
+    {'cecha': opis,
+     'mnożnik': np.exp(delta * b_w[nazwa]),
+     'dolny koniec': np.exp(delta * (b_w[nazwa] - 1.96 * se[nazwa])),
+     'górny koniec': np.exp(delta * (b_w[nazwa] + 1.96 * se[nazwa]))}
+    for opis, nazwa, delta in wiersze]), floatfmt='.3f')
+```
+
+Mnożnik opadów ma przedział od $0{,}554$ do $0{,}564$, a mnożnik
+wzrostu temperatury o $10$ stopni od $1{,}164$ do $1{,}176$. Te
+przedziały nie są oceną niepewności. Wzór $(\X^\top\widehat W\X)^{-1}$
+powstał z ([-@eq-poisson-kanapka]) przy $\boldsymbol\Sigma=W$.
+W danych *Bikeshare* kwadrat błędu prognozy jest przeciętnie ponad
+dziesięć razy większy od $\widehat\mu_i$, a godziny jednego dnia są
+zależne (ramka w sekcji [-@sec-poisson-bikeshare]). Macierz
+$\boldsymbol\Sigma$ ma więc większą przekątną niż $W$ i niezerowe
+wyrazy poza nią, środek wzoru ([-@eq-poisson-kanapka]) się nie skraca
+i przedziały z tabeli są za wąskie. Jak w sekcji
+[-@sec-logistyczna-newton], wzór pomija też to, że model wybraliśmy
+spośród czterech kandydatów. Błędy standardowe przy słabszych
+założeniach podaje rozszerzenie [-@sec-glm-dyspersja].
+
+## Rozszerzenie: nadmierna dyspersja {#sec-glm-dyspersja}
+
+::: {.callout-note appearance="simple" icon="false"}
+## Materiał nieobowiązkowy
+Wymagane są prawo iterowanej wartości oczekiwanej i błędy standardowe z rozszerzenia [-@sec-glm-irls].
+Tekst główny i zadania podstawowe z tej sekcji nie korzystają.
+:::
+
+W sekcji [-@sec-poisson-bikeshare] przedziały predykcji z rozkładu
+Poissona obejmowały $54\%$ obserwacji testowych, a oszacowanie dyspersji
+wyniosło $\widehat\phi=10{,}5$. Wariancja większa od średniej pojawia
+się, gdy o liczbie zdarzeń decydują wielkości, których nie ma wśród
+cech. Oszacowań średniej to nie psuje. Wymaga natomiast innych błędów
+standardowych, a do przedziałów predykcji innego rozkładu.
+
+### Nieobserwowany poziom ruchu
+
+Przypuśćmy, że przy cechach $\x$ średnia liczba zdarzeń zależy jeszcze
+od dodatniej wielkości $U$, której nie obserwujemy. W danych *Bikeshare*
+może nią być święto, wydarzenie w mieście albo pogoda opisana dokładniej
+niż trzema kategoriami. Niech przy ustalonych cechach i ustalonym $U=u$
+wynik ma rozkład Poissona o średniej $\mu u$, gdzie $\mu=\mu(\x)$,
+a czynnik $U$ niech ma przy cechach $\x$ średnią $1$ i wariancję
+$\alpha$. Z prawa iterowanej wartości oczekiwanej
+$$
+\E[Y\mid\X=\x]=\E[\mu U\mid\X=\x]=\mu .
+$$
+Zmienna o rozkładzie Poissona ze średnią $m$ ma drugi moment $m+m^2$
+([-@eq-poisson-srednia-wariancja]), a $\E[U^2\mid\X=\x]=1+\alpha$, więc
+$$
+\E[Y^2\mid\X=\x]=\E[\mu U+\mu^2U^2\mid\X=\x]=\mu+\mu^2(1+\alpha).
+$$
+Po odjęciu kwadratu średniej
+$$
+\Var(Y\mid\X=\x)=\mu+\alpha\mu^2 .
+$$ {#eq-dyspersja-mieszanina}
+Średnia jest taka jak bez czynnika $U$, więc postać
+$\log\mu(\x)=s_{\bbeta}(\x)$ może być trafna, choć rozkład Poissona nie
+jest. Wariancja przekracza średnią o $\alpha\mu^2$. Liczba $\sqrt\alpha$
+jest odchyleniem standardowym czynnika $U$: przy $\sqrt\alpha=0{,}3$
+poziom ruchu odchyla się od $\mu$ typowo o $30\%$. Dla $\mu=400$
+wariancja wynosi wtedy $400+0{,}09\cdot400^2=14\,800$, a odchylenie
+standardowe $122$ zamiast $20$. Dla $\mu=2$ wariancja wynosi $2{,}36$,
+niewiele więcej niż w rozkładzie Poissona.
+
+Niech teraz dwie godziny tego samego dnia, o średnich $\mu_i$ i $\mu_j$,
+mają wspólny czynnik $U$, a przy ustalonym $U$ będą niezależne. Wtedy
+$\E[Y_iY_j]=\E[\mu_iU\cdot\mu_jU]=\mu_i\mu_j(1+\alpha)$, czyli
+$$
+\Cov(Y_i,Y_j)=\alpha\,\mu_i\mu_j>0
+$$
+(warunek $\X=\x$ pomijamy w zapisie). Wspólny, nieobserwowany poziom
+dnia daje więc naraz wariancję większą od średniej i dodatnią korelację
+godzin tego dnia. Tak wyglądał rysunek [-@fig-bikeshare-przedzialy]:
+punkty jednego dnia leżały po tej samej stronie prognozy.
+
+Nadmierna dyspersja ma też inne źródła. Zdarzenia mogą od siebie
+zależeć: gdyby rowery wypożyczano wyłącznie parami, liczba wypożyczeń
+byłaby podwojoną zmienną o rozkładzie Poissona ze średnią $\mu/2$,
+miałaby więc średnią $\mu$ i wariancję $4\cdot\mu/2=2\mu$. Do
+$\widehat\phi$ wchodzą ponadto kwadraty wszystkich błędów prognozy,
+także systematycznych, więc powiększa je również błędna postać
+średniej.
+
+```{python}
+#| label: dyspersja-dwa-modele
+def dyspersja_pearsona(model):
+    mu = model.fittedvalues
+    return np.sum((model.model.endog - mu) ** 2 / mu) / model.df_resid
+
+tabela(pd.DataFrame({
+    'regresja Poissona': list(formuly),
+    'liczba współczynników': [len(modele['Poissona', w].params)
+                              for w in formuly],
+    'oszacowanie dyspersji': [dyspersja_pearsona(modele['Poissona', w])
+                              for w in formuly]}), floatfmt='.1f')
+```
+
+Model bez interakcji ma $\widehat\phi=24{,}4$, a model z interakcją
+$10{,}5$. Rozróżnienie profili godzinowych usunęło błąd systematyczny
+i zmniejszyło oszacowanie ponad dwukrotnie, ale do jedynki jest nadal
+daleko.
+
+Czy wariancja ma w tych danych postać ([-@eq-dyspersja-mieszanina])?
+Podzielmy godziny części uczącej na pięć równolicznych grup według
+prognozy wybranego modelu i w każdej obliczmy średni kwadrat reszty
+$y_i-\widehat\mu_i$.
+
+```{python}
+#| label: tbl-dyspersja-grupy
+#| tbl-cap: "Średni kwadrat reszty regresji Poissona z interakcją w pięciu grupach godzin o zbliżonych prognozach, część ucząca. Dwie ostatnie kolumny obliczono ze średnich w grupie: $m$ to średnia prognoza, $q$ średni kwadrat prognozy, $v$ średni kwadrat reszty."
+mu_ucz = model_wybrany.fittedvalues.values
+kwadraty = pd.DataFrame({'m': mu_ucz, 'q': mu_ucz ** 2,
+                         'v': (ucz.bikers.values - mu_ucz) ** 2})
+kwadraty = (kwadraty.groupby(pd.qcut(kwadraty.m, 5), observed=True)
+            .mean().reset_index(drop=True))
+tabela(pd.DataFrame({
+    'średnia prognoza $m$': kwadraty.m,
+    'średni kwadrat prognozy $q$': kwadraty.q,
+    'średni kwadrat reszty $v$': kwadraty.v,
+    '$v/m$': kwadraty.v / kwadraty.m,
+    '$(v-m)/q$': (kwadraty.v - kwadraty.m) / kwadraty.q}),
+    floatfmt=('.1f', '.0f', '.0f', '.1f', '.3f'))
+```
+
+Gdyby wariancja była proporcjonalna do średniej, $\Var Y=\phi\mu$,
+średni kwadrat reszty w grupie wynosiłby około $\phi m$ i przedostatnia
+kolumna byłaby stała. Przy wariancji $\mu+\alpha\mu^2$ wynosiłby około
+$m+\alpha q$ i stała byłaby ostatnia; w mianowniku stoi $q$, a nie
+$m^2$, bo prognozy w grupie nie są równe. Tymczasem przedostatnia
+kolumna rośnie od $3$ do $15$, a ostatnia wynosi około $0{,}14$ w dwóch
+grupach o najmniejszych prognozach i spada do $0{,}04$ w grupie
+o największych. Rozrzut rośnie ze średnią szybciej, niż dopuszcza
+pierwsza postać, a w grupach o większych prognozach wolniej, niż wymaga
+druga. Liczba $\widehat\phi=10{,}5$ jest przeciętną z godzin o bardzo
+różnej dyspersji.
+
+### Co nie zależy od rozkładu
+
+Układ ([-@eq-poisson-rownania]) to inaczej
+$\sum_i\tilde\x_i(y_i-\mu_i)=\mathbf 0$. Przypuśćmy, że postać średniej
+jest trafna: $\E[Y_i\mid\X_i=\x_i]=e^{\tilde\x_i^\top\bbeta}$ dla pewnego
+$\bbeta$. W tym punkcie każdy składnik sumy ma średnią zero, jakakolwiek
+jest wariancja $Y_i$, jego rozkład i zależność między obserwacjami.
+Równania, z których wyznaczamy współczynniki, nie odróżniają rozkładu
+Poissona od innego rozkładu o tej samej średniej. @gourieroux1984
+dowodzą, że przy niezależnych obserwacjach i trafnej postaci średniej
+rozwiązanie $\widehat{\bbeta}$ dąży do $\bbeta$, gdy przybywa
+obserwacji, także wtedy, gdy wynik nie ma rozkładu Poissona. Estymator
+największej wiarygodności obliczony dla rozkładu, którego nie uważamy
+za prawdziwy, nazywa się estymatorem pseudo- albo quasi-największej
+wiarygodności.
+
+Podobnie było w rozdziale [-@sec-regresja-liniowa]: estymator OLS jest
+nieobciążony przy samym założeniu (Z1), a (Z2) jest potrzebne dopiero do
+wzoru na jego macierz kowariancji. Metoda najmniejszych kwadratów nie
+wymaga rozkładu normalnego, a minimalizacja straty $\mu-y\log\mu$ nie
+wymaga rozkładu Poissona (ramka w sekcji [-@sec-poisson-dopasowanie]).
+Wynik nie musi być nawet liczbą całkowitą. Dlatego ocena prognoz
+średniej w sekcji [-@sec-poisson-bikeshare] nie zależy od tego, czy
+rozkład Poissona pasuje do danych.
+
+Z rozkładu Poissona korzystały dwie rzeczy: wzór
+$(\X^\top\widehat W\X)^{-1}$ na macierz kowariancji współczynników
+i przedziały predykcji.
+
+### Błędy standardowe
+
+Wzór ([-@eq-poisson-kanapka]),
+$$
+\Cov\widehat{\bbeta}\approx(\X^\top W\X)^{-1}\,
+\X^\top\boldsymbol\Sigma\X\,(\X^\top W\X)^{-1},
+$$
+wyprowadziliśmy z samej postaci średniej. Błędy standardowe zależą od
+tego, co założymy o macierzy $\boldsymbol\Sigma=\Cov\y$. Każde
+z czterech założeń poniżej jest słabsze od poprzedniego.
+
+1. Niezależne obserwacje o rozkładzie Poissona. Wtedy
+   $\boldsymbol\Sigma=W$ i zostaje $(\X^\top W\X)^{-1}$, jak
+   w rozszerzeniu [-@sec-glm-irls].
+2. Niezależne obserwacje o wariancji proporcjonalnej do średniej,
+   $\Var Y_i=\phi\mu_i$. Wtedy $\boldsymbol\Sigma=\phi W$, macierz
+   kowariancji wynosi $\phi(\X^\top W\X)^{-1}$ i każdy błąd standardowy
+   mnożymy przez $\sqrt{\widehat\phi}$. Dopasowanie, które zakłada tylko
+   postać średniej i związek wariancji ze średnią, bez rozkładu,
+   wprowadził @wedderburn1974 pod nazwą quasi-wiarygodności; model
+   z wariancją $\phi\mu$ nazywa się modelem quasi-Poissona.
+3. Niezależne obserwacje o dowolnych wariancjach. Macierz
+   $\boldsymbol\Sigma$ jest diagonalna, a środkową macierz wzoru szacuje
+   $\sum_i(y_i-\widehat\mu_i)^2\,\tilde\x_i\tilde\x_i^\top$, jak
+   w estymatorze White'a z rozszerzenia [-@sec-rachunek-diagnostyki].
+4. Dowolna zależność godzin jednego dnia i niezależne dni. Macierz
+   $\boldsymbol\Sigma$ składa się z bloków odpowiadających dniom. Niech
+   $\X_g$ oznacza wiersze macierzy projektowej z dnia $g$,
+   a $\mathbf e_g$ wektor różnic $y_i-\widehat\mu_i$ z tego dnia.
+   Środkową macierz szacuje
+   $\sum_g\X_g^\top\mathbf e_g\mathbf e_g^\top\X_g$. Są to błędy
+   grupowane, wspomniane w sekcji [-@sec-diagnostyka] przy skorelowanych
+   błędach.
+
+W `statsmodels` kolejne warianty daje metoda `fit` bez argumentów,
+z argumentem `scale='X2'`, z `cov_type='HC0'` i z `cov_type='cluster'`.
+
+```{python}
+#| label: tbl-dyspersja-bledy
+#| tbl-cap: "Błędy standardowe wybranych współczynników regresji Poissona z interakcją przy czterech założeniach o kowariancji obserwacji, część ucząca."
+warianty = {'Poissona': {},
+            'quasi-Poissona': {'scale': 'X2'},
+            'odporne': {'cov_type': 'HC0'},
+            'grupowane po dniach': {'cov_type': 'cluster',
+                                    'cov_kwds': {'groups': ucz.day.values}}}
+poisson_int = smf.glm(formuly['z interakcją'], data=ucz,
+                      family=sm.families.Poisson())
+bledy = pd.DataFrame({nazwa: poisson_int.fit(**argumenty).bse
+                      for nazwa, argumenty in warianty.items()})
+nazwy_se = {'pogoda[T.pochmurno]': 'pochmurno',
+            'pogoda[T.opady]': 'opady',
+            'temp': 'temp',
+            'mnth[T.Dec]': 'grudzień',
+            'hr[T.17]': 'godzina 17',
+            'hr[T.8]:workingday': 'godzina 8 i dzień roboczy (interakcja)'}
+tabela(bledy.loc[list(nazwy_se)].rename(index=nazwy_se)
+       .rename_axis('współczynnik').reset_index(), floatfmt='.4f')
+```
+
+Skalowanie przez $\sqrt{\widehat\phi}\approx3{,}25$ powiększa wszystkie
+błędy w tym samym stosunku. Błędy grupowane po dniach są dla
+współczynników godzin i interakcji podobnej wielkości: około trzy razy
+większe od błędów modelu Poissona. Dla pogody, temperatury i miesiąca
+są większe wielokrotnie: $6{,}5$ razy przy kategorii `pochmurno`,
+blisko $10$ razy przy grudniu, $11$ razy przy temperaturze i prawie
+$12$ razy przy opadach.
+
+Pogoda i temperatura zmieniają się w ciągu dnia powoli, a miesiąc
+wcale. Godziny jednego dnia mają niemal tę samą wartość takiej cechy
+i wspólne odchylenie od prognozy, więc nie są osobnymi obserwacjami jej
+wpływu. O tych współczynnikach informują porównania między dniami,
+a dni jest w części uczącej $273$, przy $6471$ godzinach. Każda godzina
+doby występuje za to niemal w każdym dniu. Współczynnik godziny wynika
+z porównań w obrębie tych samych dni, a w takim porównaniu wspólny
+poziom dnia się skraca.
+
+```{python}
+#| label: dyspersja-przedzialy
+b_int = model_wybrany.params
+mnozniki = [('pochmurno (względem: pogodnie)', 'pogoda[T.pochmurno]', 1),
+            ('opady (względem: pogodnie)', 'pogoda[T.opady]', 1),
+            ('temperatura wyższa o 10 stopni', 'temp', 10 / 47)]
+tabela(pd.DataFrame([
+    {'cecha': opis,
+     'mnożnik': np.exp(delta * b_int[nazwa]),
+     **{f'{wariant}: {koniec}':
+        np.exp(delta * (b_int[nazwa] + znak * 1.96 * bledy.loc[nazwa, wariant]))
+        for wariant in ['Poissona', 'grupowane po dniach']
+        for koniec, znak in [('dolny koniec', -1), ('górny koniec', 1)]}}
+    for opis, nazwa, delta in mnozniki]), floatfmt='.3f')
+
+# Odchylenie dnia: logarytm ilorazu sumy dobowej i sumy prognoz.
+odchylenia = (pd.DataFrame({'day': ucz.day.values, 'y': ucz.bikers.values,
+                            'mu': mu_ucz}).groupby('day').sum())
+odchylenia = np.log(odchylenia.y / odchylenia.mu)
+pary = pd.DataFrame({'dzień': odchylenia,
+                     'poprzedni': odchylenia.reindex(odchylenia.index - 1)
+                                            .values}).dropna()
+tabela(pd.DataFrame({
+    'liczba par sąsiednich dni w części uczącej': [len(pary)],
+    'korelacja odchyleń': [pary.dzień.corr(pary.poprzedni)]}),
+    floatfmt=('.0f', '.2f'))
+```
+
+Z błędami grupowanymi przedział dla mnożnika opadów sięga od $0{,}50$ do
+$0{,}62$ zamiast od $0{,}554$ do $0{,}564$, a dla wzrostu temperatury
+o $10$ stopni od $1{,}10$ do $1{,}24$. Kierunek obu zależności
+pozostaje wyraźny, ale mnożniki znamy z dokładnością do kilku setnych,
+a nie kilku tysięcznych.
+
+Błędy grupowane zakładają, że dni są od siebie niezależne. Odchylenie
+dnia od prognozy, mierzone logarytmem ilorazu sumy dobowej i sumy
+prognoz, ma w części uczącej korelację $0{,}27$ z odchyleniem dnia
+poprzedniego. Przedziały z tabeli są więc raczej za wąskie niż za
+szerokie. Jak wcześniej, nie uwzględniają też wyboru modelu spośród
+czterech kandydatów.
+
+### Rozkład ujemny dwumianowy
+
+Błędy standardowe poprawiliśmy bez zmiany modelu. Z przedziałami
+predykcji tak się nie da, bo wymagają rozkładu wyniku. Najprostszy
+rozkład liczby zdarzeń z osobnym parametrem rozrzutu powstaje
+z rachunku z początku sekcji, gdy czynnik $U$ ma rozkład gamma
+o średniej $1$ i wariancji $\alpha$. Wtedy
+$$
+\Prob(Y=k\mid\X=\x)=\frac{\Gamma(k+1/\alpha)}{k!\,\Gamma(1/\alpha)}
+\Bigl(\frac{1}{1+\alpha\mu}\Bigr)^{1/\alpha}
+\Bigl(\frac{\alpha\mu}{1+\alpha\mu}\Bigr)^{k},
+\qquad k=0,1,2,\ldots
+$$
+Jest to **rozkład ujemny dwumianowy** o średniej $\mu$ i wariancji
+([-@eq-dyspersja-mieszanina]); rachunek jest treścią zadania
+[-@exr-poisson-gamma]. Gdy $\alpha\to0$, dąży do rozkładu
+Poissona. W modelu regresji $\log\mu_{\bbeta}(\x)=s_{\bbeta}(\x)$, jak
+dotąd, a wspólny dla wszystkich obserwacji parametr $\alpha$ szacujemy
+metodą największej wiarygodności razem ze współczynnikami. W
+`statsmodels` służy do tego funkcja `smf.negativebinomial`.
+
+Dopasujmy taki model z cechami wybranego modelu i porównajmy przedziały
+predykcji $95\%$ obu modeli na części testowej, w pięciu grupach godzin
+o zbliżonych prognozach. Jest to ilustracja, a nie ponowny wybór
+modelu.
+
+```{python}
+#| label: tbl-dyspersja-nb
+#| tbl-cap: "Odsetek obserwacji testowych w przedziałach predykcji $95\\%$ z rozkładu Poissona i z rozkładu ujemnego dwumianowego, w pięciu grupach godzin według prognozy regresji Poissona."
+nb = smf.negativebinomial(formuly['z interakcją'], data=ucz).fit(
+    start_params=np.r_[model_wybrany.params.values, 0.1],
+    method='newton', maxiter=100, disp=0)
+assert nb.mle_retvals['converged']
+alfa = nb.params['alpha']
+mu_nb = np.asarray(nb.predict(test))
+
+def rozklad_nb(mu):
+    return stats.nbinom(1 / alfa, 1 / (1 + alfa * mu))
+
+w_przedziale_nb = ((y_test >= rozklad_nb(mu_nb).ppf(0.025))
+                   & (y_test <= rozklad_nb(mu_nb).ppf(0.975)))
+pokrycie = pd.DataFrame({'średnia prognoza': mu_test,
+                         'Poissona (%)': 100.0 * w_przedziale,
+                         'ujemny dwumianowy (%)': 100.0 * w_przedziale_nb})
+grupy_test = (pokrycie.groupby(pd.qcut(mu_test, 5), observed=True)
+              .mean().reset_index(drop=True))
+grupy_test.insert(0, 'godziny testowe',
+                  [f'grupa {i}' for i in range(1, 6)])
+razem = pd.DataFrame([{'godziny testowe': 'wszystkie',
+                       **pokrycie.mean()}])
+tabela(pd.concat([grupy_test, razem]), floatfmt='.1f')
+tabela(pd.DataFrame({r'oszacowanie $\alpha$': [alfa],
+                     r'$\sqrt{\alpha}$': [np.sqrt(alfa)]}), floatfmt='.3f')
+```
+
+Oszacowanie $\widehat\alpha=0{,}093$ odpowiada odchyleniu standardowemu
+czynnika $U$ równemu $0{,}31$. Przy średniej $400$ przedział predykcji
+sięga od $195$ do $676$ wypożyczeń zamiast od $361$ do $440$.
+W przedziałach modelu ujemnego dwumianowego leży $92{,}5\%$ obserwacji
+testowych, wobec $54\%$ w modelu Poissona. W grupach pokrycie wynosi od
+$89\%$ do $98\%$. Najwyższe jest w godzinach największego ruchu: tam
+przedziały są za szerokie, bo rozrzut rośnie w danych wolniej niż
+$\mu^2$ (tabela [-@tbl-dyspersja-grupy]).
+
+Zmiana rozkładu zmienia też dopasowanie średniej. Przy ustalonym
+$\alpha$ rozkład ujemny dwumianowy należy do rodziny wykładniczej
+z funkcją wariancji $V(\mu)=\mu+\alpha\mu^2$, a wagi ze wzoru
+z rozszerzenia [-@sec-glm-irls] wynoszą
+$$
+w_i=\frac{1}{V(\mu_i)\,g'(\mu_i)^2}=\frac{\mu_i}{1+\alpha\mu_i}<\frac1\alpha .
+$$
+W regresji Poissona godzina o średniej $400$ ma wagę $400$, a godzina
+o średniej $10$ wagę $10$. Tutaj wagi wynoszą $10{,}4$ i $5{,}2$:
+godziny dużego ruchu przestają dominować. Logarytm nie jest dla tego
+rozkładu kanoniczną funkcją łączącą, więc suma prognoz nie musi być
+równa sumie obserwacji.
+
+```{python}
+#| label: tbl-dyspersja-porownanie
+#| tbl-cap: "Regresja Poissona i model ujemny dwumianowy z tymi samymi cechami. Odchylenie standardowe sumy dobowej obliczono przy założeniu niezależnych godzin."
+mu_nb_ucz = np.asarray(nb.predict(ucz))
+
+def sumy_dobowe(mu, wariancja):
+    dni = (pd.DataFrame({'day': test.day.values, 'y': y_test, 'mu': mu,
+                         'v': wariancja}).groupby('day').sum())
+    odch = np.sqrt(dni.v)
+    return [100 * np.median(odch / dni.mu),
+            100 * np.mean(np.abs(dni.y - dni.mu) <= 1.96 * odch)]
+
+def kolumna(wsp, mu_u, mu_t, wariancja, kwantyl):
+    return [np.exp(wsp['pogoda[T.opady]']), np.exp(wsp['temp'] * 10 / 47),
+            mu_u.mean(), rmse(y_test, mu_t), np.mean(np.abs(y_test - mu_t)),
+            100 * np.mean(y_test > kwantyl),
+            *sumy_dobowe(mu_t, wariancja)]
+
+tabela(pd.DataFrame({
+    'wielkość': ['mnożnik opadów',
+                 'mnożnik temperatury wyższej o 10 stopni',
+                 'średnia prognoz, część ucząca',
+                 'RMSE, część testowa',
+                 'MAE, część testowa',
+                 'obserwacje testowe powyżej kwantyla rzędu 0,95 (%)',
+                 'odchylenie standardowe sumy dobowej, mediana (% prognozy)',
+                 'dni testowe z sumą w granicach 1,96 odchylenia (%)'],
+    'Poissona': kolumna(model_wybrany.params, mu_ucz, mu_test, mu_test,
+                        stats.poisson.ppf(0.95, mu_test)),
+    'ujemny dwumianowy': kolumna(nb.params, mu_nb_ucz, mu_nb,
+                                 mu_nb + alfa * mu_nb ** 2,
+                                 rozklad_nb(mu_nb).ppf(0.95))}))
+```
+
+Mnożnik opadów prawie się nie zmienił. Mnożnik wzrostu temperatury
+o $10$ stopni wynosi $1{,}23$ zamiast $1{,}17$. Gdyby postać średniej
+była trafna, oba modele szacowałyby te same współczynniki, tylko
+z innymi wagami. Różnica wskazuje, że temperatura wiąże się z liczbą
+wypożyczeń inaczej w godzinach małego i dużego ruchu, czego jeden
+współczynnik nie odda. Średnia prognoz w części uczącej wynosi $145{,}0$
+przy średniej obserwowanej $143{,}8$. Na części testowej RMSE i MAE są
+nieznacznie gorsze niż w regresji Poissona: lepszy opis rozrzutu nie
+poprawił prognoz średniej.
+
+Liczba wypożyczeń przekracza kwantyl rzędu $0{,}95$ w $4{,}4\%$ godzin
+testowych, a w modelu Poissona działo się to w co czwartej godzinie.
+Dla pojedynczej godziny model ujemny dwumianowy opisuje rozrzut dobrze.
+Dla sumy dobowej już nie. Model przypisuje każdej godzinie osobny
+czynnik $U$, niezależny od pozostałych, więc w sumie dobowej czynniki
+częściowo się znoszą: jej odchylenie standardowe wynosi typowo $8\%$
+prognozy, a w granicach $1{,}96$ odchylenia leżą sumy $62\%$ dni
+testowych. W danych czynnik jest w dużej części wspólny dla całego
+dnia. Z tego samego powodu błędy standardowe, które program podaje dla
+modelu ujemnego dwumianowego, nadal zakładają niezależne obserwacje
+i dla pogody i temperatury pozostają zaniżone. Wspólny czynnik dnia
+opisują modele z efektami losowymi, których w tej książce nie omawiamy.
+
+Osobnym odstępstwem od rozkładu Poissona jest nadmiar zer. Jeśli część
+jednostek nie może mieć zdarzeń, na przykład liczymy wizyty u lekarza,
+a część osób nie chodzi do niego wcale, to zer jest więcej, niż
+dopuszcza rozkład Poissona albo ujemny dwumianowy o tej samej średniej.
+Stosuje się wtedy modele z osobną częścią opisującą zera
+[@cameron2013, rozdz. 4.5--4.6]. W zbiorze *Bikeshare* zer nie ma.
+
+## Uwagi bibliograficzne {.unnumbered}
+
+Regresję liniową i regresję Poissona dla danych *Bikeshare* oraz
+wspólny schemat trzech modeli przedstawiają @islp [rozdz. 4.6].
+Dopasowują oba modele do całego zbioru, bez interakcji godziny
+z rodzajem dnia, i podają błędy standardowe modelu Poissona;
+o nadmiernej dyspersji tych danych tylko wspominają. Zbiór pochodzi
+z pracy @fanaeet2014.
+
+Uogólnione modele liniowe wprowadzili @nelder1972, razem z dopasowaniem
+przez iteracyjnie ważone najmniejsze kwadraty i z dewiancją. Pełny
+wykład, z rodziną wykładniczą, modelami log-liniowymi
+i quasi-wiarygodnością, dają @mccullagh1989; u tych autorów $\eta$
+oznacza funkcję liniową cech, a nie prawdopodobieństwo warunkowe.
+Quasi-wiarygodność wprowadził @wedderburn1974. Rodzinę wykładniczą
+i uogólnione modele liniowe w zapisie bliższym uczeniu maszynowemu
+omawiają @murphy2022 [rozdz. 3.4 i 12] oraz @bishop2006.
+
+Modele liczby zdarzeń wykładają @cameron2013: regresję Poissona i jej
+własności przy błędnie założonym rozkładzie w rozdz. 3.2, model ujemny
+dwumianowy w rozdz. 3.3, a odporne błędy standardowe w rozdz. 2.7.
+Zgodność estymatora przy samej trafnej postaci średniej wykazali
+@gourieroux1984.
+
+## Zadania {.unnumbered}
+
+::: {#exr-poisson-rozklad}
+Niech $Y\sim\operatorname{Poisson}(\mu)$.
+
+a) Oblicz $\Prob(Y=0)$ i $\Prob(Y\le2)$ dla $\mu=0{,}5$ i dla $\mu=3$.
+b) Wyznacz iloraz $\Prob(Y=k+1)/\Prob(Y=k)$ i na jego podstawie
+   najbardziej prawdopodobną wartość $Y$. Dla jakich $\mu$ są dwie takie
+   wartości?
+c) Dla jakich $\mu$ odchylenie standardowe $Y$ nie przekracza $10\%$
+   średniej?
+d) Niech $Y_1\sim\operatorname{Poisson}(\mu_1)$
+   i $Y_2\sim\operatorname{Poisson}(\mu_2)$ będą niezależne. Wykaż, że
+   $Y_1+Y_2\sim\operatorname{Poisson}(\mu_1+\mu_2)$. Jaki rozkład ma
+   dobowa liczba wypożyczeń, jeśli liczby wypożyczeń w kolejnych
+   godzinach są niezależne i mają rozkłady Poissona?
+:::
+
+::: {#exr-poisson-mnozniki}
+Model regresji Poissona ma postać $\log\mu(x,s)=1{,}2+0{,}3x-0{,}5s$,
+gdzie $s\in\{0,1\}$.
+
+a) Oblicz średnią dla $(x,s)$ równego $(0,0)$, $(2,0)$ i $(2,1)$.
+b) Przez ile mnoży średnią wzrost $x$ o $1$, a przez ile wzrost o $2$?
+   Wyraź oba mnożniki w procentach i porównaj z przybliżeniem
+   $100\,\beta\Delta$.
+c) O ile zdarzeń rośnie średnia, gdy $x$ rośnie z $0$ do $1$, a o ile,
+   gdy rośnie z $4$ do $5$, przy $s=0$? Skąd różnica, skoro mnożnik jest
+   ten sam?
+d) Niech w modelu logistycznym logit wynosi $1{,}2+0{,}3x-0{,}5s$. Czego
+   dotyczy wtedy mnożnik $e^{0{,}3}$? Czy prawdopodobieństwo rośnie
+   o ten sam procent dla każdego $x$?
+e) Oblicz $\Prob(Y=0)$ dla $(x,s)=(0,0)$ i dla $(0,1)$. Z którego
+   założenia modelu korzysta ten rachunek, a z którego nie korzystały
+   punkty a)--c)?
+:::
+
+::: {#exr-poisson-interakcja}
+Logarytm średniej wynosi $0{,}5+0{,}2x+0{,}8s-0{,}1xs$, gdzie
+$s\in\{0,1\}$.
+
+a) Przez ile mnoży średnią wzrost $x$ o jednostkę w każdej z grup?
+b) Wyznacz iloraz średnich grupy $s=1$ i grupy $s=0$ jako funkcję $x$.
+   Oblicz go dla $x=0$, $4$ i $12$.
+c) Dla jakiego $x$ średnie w obu grupach są równe? Dlaczego sam
+   współczynnik $0{,}8$ nie opisuje różnicy między grupami?
+d) Naszkicuj $\log\mu$ i $\mu$ jako funkcje $x$ w obu grupach. Na którym
+   wykresie brak interakcji oznaczałby linie równoległe?
+:::
+
+::: {#exr-poisson-stala}
+Model regresji Poissona zawiera tylko wyraz wolny.
+
+a) Wykaż, że jeśli $\bar y>0$, to strata ([-@eq-poisson-strata]) ma
+   minimum w $\widehat\beta_0=\log\bar y$.
+b) Co się dzieje, gdy wszystkie $y_i$ są zerami? Odróżnij oszacowanie
+   średniej w $[0,\infty)$ od oszacowania skończonego $\beta_0$.
+c) Dodaj do modelu cechę binarną. Wykaż, że prognozami są średnie
+   w obu grupach, a $e^{\widehat\beta_1}$ jest ich ilorazem.
+d) Dla $y=(0,1,1,2,6)$ oblicz dewiancję modelu z samym wyrazem wolnym
+   i wielkość $\widehat\phi$ z ramki w sekcji
+   [-@sec-poisson-bikeshare].
+:::
+
+::: {#exr-poisson-offset}
+Pięć maszyn dwóch typów pracowało przez różny czas. Maszyny typu A
+przepracowały $2$, $5$ i $3$ setki godzin i miały $4$, $9$ i $7$
+awarii. Maszyny typu B przepracowały $1$ i $4$ setki godzin i miały $5$
+i $11$ awarii.
+
+a) Bez komputera oszacuj intensywność awarii na sto godzin dla każdego
+   typu w regresji Poissona z offsetem i wskaźnikiem typu. Ile wynosi
+   mnożnik typu B względem typu A? Ilu awarii spodziewa się model
+   w maszynie typu B, która przepracuje $250$ godzin?
+b) Oblicz dla każdego typu średnią ilorazów $y_i/t_i$. Dlaczego różni
+   się od wyniku z punktu a)? Które oszacowanie mocniej zależy od
+   maszyny, która pracowała najkrócej?
+c) Dopasuj w `statsmodels` model z offsetem oraz model, w którym
+   $\log t_i$ jest zwykłą cechą. Jaką średnią liczbę awarii
+   w zależności od czasu pracy zakłada każdy z nich? Czy pięć obserwacji
+   pozwala je rozróżnić?
+d) Zmień jednostkę ekspozycji z setek godzin na godziny. Które
+   współczynniki modelu z offsetem się zmieniają i o ile?
+:::
+
+::: {#exr-log-wyniku-a-log-sredniej}
+Wylosuj $n=2000$ wartości $x$ z rozkładu jednostajnego na $[0,1]$
+i wyniki $Y\sim\operatorname{Poisson}(e^{-0{,}5+1{,}5x})$.
+
+a) Jaki odsetek wyników jest zerami? Dopasuj regresję Poissona oraz
+   model liniowy dla $\log(Y+1)$ i porównaj współczynniki obu modeli
+   z prawdziwymi.
+b) Z modelu liniowego oblicz prognozy $e^{\widehat z}-1$, gdzie
+   $\widehat z$ jest prognozą $\log(Y+1)$. Porównaj średnią tych
+   prognoz i średnią prognoz regresji Poissona ze średnią wyniku.
+   Narysuj obie krzywe prognoz razem z prawdziwą średnią.
+c) Powtórz punkty a) i b) dla $\log(Y+0{,}1)$. Jak zmiana stałej wpływa
+   na współczynniki i na prognozy?
+d) Zmień wyraz wolny na $3$ i powtórz porównanie. Dlaczego różnice
+   między modelami maleją, gdy średnie są duże?
+:::
+
+::: {#exr-glm-trzy-skladniki}
+Rozważ cztery modele:
+
+- prawdopodobieństwo zakupu, z $\Phi^{-1}(\mu)$ równym funkcji liniowej
+  cech klienta;
+- liczba reklamacji w miesiącu w sklepach o różnej liczbie transakcji;
+- koszt naprawy samochodu, dodatni, o odchyleniu standardowym
+  proporcjonalnym do średniej;
+- liczba poprawnych odpowiedzi w teście z $20$ pytań.
+
+a) Dla każdego modelu wskaż rozkład wyniku, zakres średniej
+   i odpowiednią funkcję łączącą. Jak odczytać w nim współczynnik?
+b) W którym modelu potrzebny jest offset i co jest ekspozycją?
+c) Zmienna $Y$ przyjmuje wartości $1$ i $9$ z prawdopodobieństwem
+   $1/2$. Oblicz $\log\E Y$ i $\E\log Y$. Którą z tych wielkości
+   modeluje regresja liniowa dla $\log Y$, a którą uogólniony model
+   liniowy z logarytmiczną funkcją łączącą?
+d) Do liczby zdarzeń dopasowano uogólniony model liniowy z rozkładem
+   Poissona i identycznością jako funkcją łączącą. Co znaczą w nim
+   współczynniki? Który kłopot z sekcji [-@sec-poisson-liczba-zdarzen]
+   pozostaje?
+:::
+
+::: {#exr-poisson-dyspersja}
+Wylosuj dwie próby po $n=2000$ obserwacji, uczącą i testową:
+$x_1$ i $x_2$ niezależne o rozkładzie $\Nrozk(0,1)$ oraz
+$Y\sim\operatorname{Poisson}(e^{1+0{,}5x_1+0{,}8x_2})$.
+
+a) Dopasuj do próby uczącej regresję Poissona z samą cechą $x_1$.
+   Oblicz $\widehat\phi$ oraz odsetek obserwacji testowych
+   w przedziałach predykcji $95\%$ z rozkładu Poissona.
+b) Dodaj cechę $x_2$ i powtórz obliczenia.
+c) Porównaj w obu modelach oszacowanie współczynnika przy $x_1$
+   z wartością $0{,}5$, a oszacowanie wyrazu wolnego z $1$. Wyjaśnij
+   wynik, korzystając z niezależności cech i równości
+   $\E e^{0{,}8x_2}=e^{0{,}32}$.
+d) Oblicz RMSE obu modeli na próbie testowej. Która z trzech wielkości,
+   RMSE, $\widehat\phi$ czy pokrycie przedziałów, mówi o trafności
+   prognoz średniej, a która o założeniu dotyczącym wariancji?
+:::
+
+::: {#exr-bikeshare-procedura}
+Przeprowadź analizę danych *Bikeshare* z nowym, ustalonym ziarnem
+podziału na dni uczące i testowe.
+
+a) Kolumny `casual` i `registered` sumują się do `bikers`. Dlaczego nie
+   mogą być cechami?
+b) Przed obliczeniami ustal listę kandydatów: model wybrany w sekcji
+   [-@sec-poisson-bikeshare] oraz jego warianty z wilgotnością (`hum`),
+   z prędkością wiatru (`windspeed`) i z interakcją pogody z rodzajem
+   dnia. Ustal kryterium wyboru.
+c) Wybierz model w pięciokrotnej walidacji krzyżowej z podziałem na dni.
+d) Oceń wybrany model na dniach testowych: RMSE, MAE, średnia dewiancja
+   i odsetek obserwacji w przedziałach predykcji $95\%$. Oblicz
+   $\widehat\phi$ na części uczącej.
+e) Czy dzięki nowemu ziarnu ocena testowa jest niezależna od analizy
+   z tekstu? Wskaż decyzję, która zapadła po obejrzeniu wszystkich dni.
+:::
+
+::: {#exr-autorstwo-tekstu}
+Wybierz po kilka utworów dwóch autorów w postaci plików tekstowych, na
+przykład z serwisu Wolne Lektury. Celem jest klasyfikator, który
+rozpoznaje autora fragmentu po liczbie wystąpień wybranych słów.
+
+a) Odłóż do testu całe utwory obu autorów. Pozostałe utwory zamień na
+   ciągi słów pisanych małymi literami, bez interpunkcji, i podziel na
+   fragmenty różnej długości, na przykład rozdziały albo grupy
+   akapitów. Zapisz długość każdego fragmentu.
+b) Na fragmentach uczących wyznacz listę $k$ najczęstszych słów. Dla
+   każdego słowa dopasuj regresję Poissona liczby jego wystąpień we
+   fragmencie ze wskaźnikiem autora i offsetem równym logarytmowi
+   długości fragmentu. Co znaczy $e^{\widehat\beta_1}$? Wybierz $10$
+   słów o największym $|\widehat\beta_1|$.
+c) Wybór według $|\widehat\beta_1|$ wyróżnia słowa rzadkie, w tym
+   takie, których jeden z autorów nie użył ani razu. Dlaczego? Zmień
+   regułę wyboru tak, by temu zapobiec.
+d) Podziel utwory uczące na fragmenty równej długości, po $500$ słów,
+   i sprawdź, że dopasowania z offsetem i bez niego różnią się tylko
+   wyrazem wolnym. Wyjaśnij to.
+e) Dopasuj model logistyczny, w którym cechami są liczby wystąpień
+   wybranych słów podzielone przez długość fragmentu. Oceń go na
+   fragmentach odłożonych utworów: podaj trafność, macierz pomyłek
+   i stratę logarytmiczną.
+f) Przypuśćmy, że listę słów i ich wybór oparto na wszystkich utworach,
+   a część testową wylosowano spośród fragmentów. Wskaż dwa miejsca,
+   w których informacja o części testowej trafia do modelu (sekcja
+   [-@sec-wyciek], zadanie [-@exr-wyciek-selekcja]). Jak dzielić dane
+   w walidacji krzyżowej, jeśli liczbę słów wybieramy właśnie nią?
+:::
+
+::: {#exr-glm-rodzina}
+**Rozszerzenie: rodzina wykładnicza.** Wymagane są pochodna funkcji
+złożonej i suma szeregu geometrycznego.
+Rozkład geometryczny ma funkcję prawdopodobieństwa
+$\Prob(Y=k)=(1-p)^kp$ dla $k=0,1,2,\ldots$ i $0<p<1$.
+
+a) Zapisz logarytm prawdopodobieństwa w postaci
+   ([-@eq-rodzina-wykladnicza]): wskaż $\theta$, $b(\theta)$ i $\phi$.
+b) Z twierdzenia [-@thm-rodzina-wykladnicza-momenty] wyznacz średnią
+   i wariancję. Sprawdź, że funkcją wariancji jest $V(\mu)=\mu+\mu^2$.
+c) Wyznacz kanoniczną funkcję łączącą. Jaki zbiór wartości przyjmuje
+   i jaki kłopot z tego wynika dla funkcji liniowej cech?
+d) Powtórz punkty a)--c) dla rozkładu wykładniczego o gęstości
+   $\lambda e^{-\lambda y}$, $y>0$, i porównaj wynik z rozkładem gamma
+   z rozszerzenia [-@sec-glm-rodzina-wykladnicza].
+:::
+
+::: {#exr-glm-irls}
+**Rozszerzenie: IRLS.** Wymagane są rachunek macierzowy i ważona metoda
+najmniejszych kwadratów.
+Dla $x=(0,1,2,3)$ i $y=(1,1,4,6)$ dopasuj model
+$\log\mu=\beta_0+\beta_1x$.
+
+a) Wykonaj ręcznie pierwszy krok IRLS z punktu
+   $\bbeta=(\log\bar y,0)$. Sprawdź, że jest zwykłą regresją liniową
+   odpowiedzi roboczej względem $x$.
+b) Zaimplementuj kolejne kroki przez rozwiązywanie układu
+   ([-@eq-poisson-irls]) i porównaj wynik ze `statsmodels`. Jak
+   z kroku na krok maleje największa zmiana współczynnika?
+c) Oblicz $(\X^\top\widehat W\X)^{-1}$, błąd standardowy
+   $\widehat\beta_1$ i przedział Walda dla mnożnika $e^{\beta_1}$.
+   Czy przedział zawiera jedynkę?
+d) Zamień pierwszą obserwację na $y_1=0$. Czy odpowiedź robocza jest
+   określona? Co stałoby się w regresji liniowej dla $\log y$?
+:::
+
+::: {#exr-poisson-gamma}
+**Rozszerzenie: nadmierna dyspersja.** Wymagane są prawo iterowanej
+wartości oczekiwanej i rozkład gamma.
+Niech $U$ ma rozkład gamma o parametrze kształtu $1/\alpha$
+i parametrze skali $\alpha$, a przy ustalonym $U=u$ niech
+$Y\sim\operatorname{Poisson}(\mu u)$.
+
+a) Sprawdź, że $\E U=1$ i $\Var U=\alpha$.
+b) Obliczając całkę względem gęstości $U$, wyprowadź funkcję
+   prawdopodobieństwa $Y$ i porównaj ją ze wzorem z rozszerzenia
+   [-@sec-glm-dyspersja].
+c) Dla $\mu=50$ i $\alpha=0{,}1$ sprawdź symulacją średnią i wariancję
+   $Y$ oraz oblicz, jak często $Y$ trafia do przedziału między
+   kwantylami rzędu $0{,}025$ i $0{,}975$ rozkładu
+   $\operatorname{Poisson}(50)$.
+d) Niech $Y_i$ i $Y_j$ mają wspólny czynnik $U$ i średnie
+   $\mu_i=\mu_j=\mu$, a przy ustalonym $U$ będą niezależne. Wyznacz ich
+   współczynnik korelacji i oblicz go dla $\mu=2$ i $\mu=50$ przy
+   $\alpha=0{,}1$. Co wynika stąd dla godzin nocnych i godzin szczytu
+   tego samego dnia?
+:::

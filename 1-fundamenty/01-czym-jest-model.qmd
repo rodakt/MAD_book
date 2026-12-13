@@ -283,7 +283,7 @@ pytaniem jest tutaj, ilu wizyt można się spodziewać u pacjenta o danych
 cechach -- a nie, do której z kategorii „0”, „1”, „2” pacjent należy. Jest to
 więc zadanie regresji, mimo że zmienna wyjściowa jest dyskretna. Istnieją
 metody regresyjne przystosowane do zmiennych zliczeniowych, na przykład
-regresja Poissona.
+regresja Poissona (rozdział [-@sec-glm-poisson]).
 
 Podział na zmienne ciągłe i dyskretne nie pokrywa się więc dokładnie
 z podziałem na regresję i klasyfikację. Przewidywanie liczby zdarzeń zwykle

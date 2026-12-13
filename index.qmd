@@ -11,8 +11,22 @@ część wątków rozszerzono, część przeredagowano, dodano nowe przykłady i
 Fragmenty kodu są w pełni reprodukowalne: wszystkie losowania mają ustalone
 ziarno. Kod każdego rysunku można rozwinąć i skopiować. Do jego uruchomienia
 wystarczy Python 3.12 z pakietami `numpy`, `scipy`, `pandas`, `matplotlib`,
-`scikit-learn` i `statsmodels`. Pliki z danymi, z których korzystają
-przykłady, są w katalogu `dane/` repozytorium książki.
+`scikit-learn` i `statsmodels`.
+
+Pliki z danymi, z których korzystają przykłady, można pobrać ze strony
+książki:
+[Advertising](https://rodakt.github.io/MAD_book/dane/Advertising.csv),
+[Auto](https://rodakt.github.io/MAD_book/dane/Auto.csv),
+[Bikeshare](https://rodakt.github.io/MAD_book/dane/Bikeshare.csv),
+[Credit](https://rodakt.github.io/MAD_book/dane/Credit.csv)
+i [Default](https://rodakt.github.io/MAD_book/dane/Default.csv).
+Kod rozdziałów wczytuje je ze ścieżki `../dane/`; przy uruchamianiu
+na własnym komputerze trzeba zapisać pliki w takim katalogu albo zmienić
+ścieżkę w wywołaniu `pd.read_csv`. Zbiory pochodzą z materiałów
+towarzyszących podręcznikowi ISLP [@islp]. Zbiór *Bikeshare* jest
+fragmentem zbioru
+[*Bike Sharing*](https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset)
+z repozytorium UCI, udostępnionego na licencji CC BY 4.0.
 
 ## Literatura {.unnumbered}
 

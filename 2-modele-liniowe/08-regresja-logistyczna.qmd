@@ -759,6 +759,14 @@ przeciętnie wyższe saldo ($993$ wobec $775$), a ryzyko rośnie z saldem.
 Model wieloraki porównuje osoby o tym samym saldzie i dochodzie, a wśród
 nich studenci zalegają rzadziej.
 
+Oba współczynniki są poprawne, ale odpowiadają na różne pytania. Bez
+informacji o saldzie student jest klientem o wyższym ryzyku, a przy
+znanym saldzie status studenta obniża prognozę. Zmiana kierunku
+zależności po uwzględnieniu cechy związanej zarówno z inną cechą, jak
+i z wynikiem, to wersja paradoksu Simpsona. Czy saldo zakłóca tę
+zależność, czy pośredniczy w niej, zależy od tego, czy wpływa na status
+studenta, czy od niego zależy. Tego nie rozstrzygną same dane.
+
 Wartość `exp(współczynnik)` przy wyrazie wolnym jest szansą dla zerowych
 wartości wszystkich cech. Osoba o zerowym saldzie i zerowym dochodzie
 rzadko jest użytecznym punktem odniesienia; po wycentrowaniu salda
@@ -951,7 +959,9 @@ robocza, jak i wagi zależą od aktualnych parametrów, powtarzamy
 dopasowanie. Stąd nazwa **iteracyjnie ważone najmniejsze kwadraty**
 (IRLS). Pełny krok może zwiększyć stratę; zapobiega
 temu jego skracanie. Obliczenia utrudniają też bardzo małe wagi, które
-pojawiają się między innymi przy separacji.
+pojawiają się między innymi przy separacji. Ten sam algorytm dla
+regresji Poissona i wzory dla innych funkcji łączących podaje
+rozszerzenie [-@sec-glm-irls].
 
 Przy poprawnym modelu, niezależnych obserwacjach, identyfikowalności
 i warunkach regularności estymator największej wiarygodności ma
